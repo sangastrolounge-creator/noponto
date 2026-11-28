@@ -130,6 +130,8 @@ def ajuda(p):
             sufixo = f"{tela}-{'claro' if tema == 'light' else 'escuro'}"
             pag.screenshot(path=str(SAIDA / f"ajuda-botao-{sufixo}.png"))
             pag.click("#aj-botao")
+            pag.wait_for_timeout(300)
+            pag.screenshot(path=str(SAIDA / f"ajuda-sugestoes-{sufixo}.png"))   # perguntas prontas visíveis
             pag.click("#aj-sug button:nth-child(3)")
             pag.wait_for_timeout(500)
             pag.screenshot(path=str(SAIDA / f"ajuda-aberta-{sufixo}.png"))
