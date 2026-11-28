@@ -39,7 +39,10 @@
 .fp-dias td.fp-semana { text-align:left; width:52pt; white-space:nowrap; }
 .fp-dias td.fp-col-pontos { text-align:left; width:30%; }
 .fp-dias td.fp-obs, .fp-dias th.fp-col-obs { text-align:left; font-size:5pt; color:#6b6b6b; width:11%; }
-.fp-dias tr.fp-descanso td { background:#f2f2f2; }
+/* colunas em faixas branco e cinza, para o olho seguir cada coluna */
+.fp-quadro tbody td:nth-child(even), .fp-dias tbody td:nth-child(even), .fp-dias tfoot tr:first-child td:nth-child(even) { background:#eeeeee; }
+.fp-dias tr.fp-descanso td { background:#f5f5f5; }
+.fp-dias tr.fp-descanso td:nth-child(even) { background:#e4e4e4; }
 .fp-dias tr.fp-falta td.fp-col-pontos { color:#9b1c1c; }
 .fp .fp-saldo { text-align:right !important; padding-right:6pt; }
 .fp .neg { color:#b42318 !important; }
