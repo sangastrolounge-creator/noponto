@@ -430,6 +430,7 @@ class Empresa(Base):
     isenta: Mapped[bool] = mapped_column(Boolean, default=False)  # cortesia: nunca vence
     obs_master: Mapped[str] = mapped_column(Text, default="")
     cpf_cnpj: Mapped[str] = mapped_column(String(20), default="")  # exigido pelo Asaas
+    contador_email: Mapped[str] = mapped_column(String(160), default="")  # recebe a planilha do fechamento
     asaas_cliente_id: Mapped[str] = mapped_column(String(40), default="")
     asaas_assinatura_id: Mapped[str] = mapped_column(String(40), default="")
     # Plano por pessoa: quantas pessoas trabalharam nos últimos 30 dias e o valor que vai na próxima
@@ -1415,6 +1416,7 @@ COLUNAS_NOVAS = [
     ("usuarios", "is_admin", "BOOLEAN NOT NULL DEFAULT 0"),
     ("usuarios", "guia_visto", "BOOLEAN NOT NULL DEFAULT 0"),
     ("empresas", "cpf_cnpj", "VARCHAR(20) NOT NULL DEFAULT ''"),
+    ("empresas", "contador_email", "VARCHAR(160) NOT NULL DEFAULT ''"),
     ("empresas", "asaas_cliente_id", "VARCHAR(40) NOT NULL DEFAULT ''"),
     ("empresas", "asaas_assinatura_id", "VARCHAR(40) NOT NULL DEFAULT ''"),
     ("pagamentos", "plano_id", "INTEGER"),

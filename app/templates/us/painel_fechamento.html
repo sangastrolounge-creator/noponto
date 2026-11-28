@@ -75,6 +75,10 @@
       <td class="direita"><div class="acoes" style="justify-content:flex-end">
         <a class="botao mini claro" href="/painel/fechamento/resumo?de={{ f.inicio.isoformat() }}&ate={{ f.fim.isoformat() }}">{{ _('Resumo em PDF') }}</a>
         <a class="botao mini claro" href="/painel/fechamento/{{ f.id }}/planilha.csv">{{ _('Planilha para a folha (CSV)') }}</a>
+        {% if e.contador_email %}<form method="post" action="/painel/fechamento/{{ f.id }}/enviar-contador" class="inline">
+          <input type="hidden" name="csrf" value="{{ csrf }}">
+          <button class="botao mini" type="submit" title="{{ e.contador_email }}">{{ _('Enviar ao contador') }}</button>
+        </form>{% else %}<a class="botao mini claro" href="/painel/config#contador-email" title="{{ _('Cadastre o e-mail do contador para enviar a planilha por aqui.') }}">{{ _('Enviar ao contador') }}</a>{% endif %}
         {% if loop.first %}
         <form method="post" action="/painel/fechamento/{{ f.id }}/reabrir" class="inline" data-confirma="{{ _('Reabrir este período? As assinaturas já feitas serão descartadas e será preciso fechar de novo.') }}">
           <input type="hidden" name="csrf" value="{{ csrf }}">
