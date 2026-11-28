@@ -240,11 +240,14 @@ def apurar(db: Session, e: Empresa, ini: date, fim: date, usuario_id: int | None
             falta = False
             if trabalha and not bats and regras.intervalo(t)[1] < agora_l:
                 falta = True
+            # Turno de hoje que ainda não acabou (ou de um dia que ainda vai chegar), sem batida:
+            # não é atraso nem falta ainda. Fica sem saldo até o turno terminar.
+            pendente = trabalha and not bats and not falta
             # Suspensão disciplinar: o dia de escala não é pago (conta como falta, inclusive no DSR).
             suspensao = bool(aus and aus.tipo == "suspensao" and t and not t.folga and not feriado)
             if suspensao:
                 previsto, falta = regras.minutos_turno(t), True
-            dif = 0 if (falta or andamento or incompleto or sem_escala) else trabalhado - previsto
+            dif = 0 if (falta or andamento or incompleto or sem_escala or pendente) else trabalhado - previsto
             if sem_escala and not andamento:
                 obs.append("trabalhou sem escala: defina o dia na Escala")
                 tot["sem_escala"] += 1
