@@ -38,3 +38,4 @@ NACIONALIDADE = "Brasileira"
 CONTRATO = "Prazo indeterminado"
 ATESTADO_OBS = "Atestado médico (fictício)"
 FALTA_NO_MES = "Otávio Ramos Pereira"     # também falta um dia no mês atual
+COLAB_ACESSO = "Gabriela Mendes Rocha"   # colaboradora que ganha senha para testar o app de ponto
