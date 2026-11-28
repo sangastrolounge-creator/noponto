@@ -25,8 +25,8 @@ EQUIPE = [
     ("Sabrina Alves Coelho", "Auxiliar administrativa", "Administrativo", 2300, 1100, "08:00", "17:48", {5, 6},
      "pontual", False),
     ("Thiago Moreira Cunha", "Estoquista", "Cozinha", 1900, 600, "07:00", "15:20", {5}, "pontual", False),
-    ("Vanessa Duarte Farias", "Auxiliar de limpeza", "Salão", 1600, 1250, "06:00", "14:20", {6}, "pontual", False),
-    ("Wesley Nogueira Prado", "Cumim", "Salão", 1650, 12, "15:00", "23:20", {5}, "novo", True),
+    ("Vanessa Duarte Farias", "Auxiliar de limpeza", "Salão", 1750, 1250, "06:00", "14:20", {6}, "pontual", False),
+    ("Wesley Nogueira Prado", "Cumim", "Salão", 1700, 12, "15:00", "23:20", {5}, "novo", True),
 ]
 SEM_ASSINAR = {"Henrique Barros Teixeira", "Otávio Ramos Pereira", "Rafael Augusto Lima", "Elaine Cristina Moraes"}
 GESTOR_NOME = "Gestor de Testes"
