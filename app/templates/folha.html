@@ -76,6 +76,14 @@
   <div class="folha-barra nao-imprime">
     {{ seletor() }}
     <a class="botao claro" href="{{ volta }}">{{ _('Voltar') }}</a>
+    {% if modo == 'gestor' %}
+    {% if email_ok %}<form method="post" action="/painel/folha/email" style="display:inline">
+      <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="func" value="{{ r.u.id }}">
+      <input type="hidden" name="de" value="{{ ini }}"><input type="hidden" name="ate" value="{{ fim }}">
+      <button class="botao claro" type="submit" title="{{ r.u.email }}">{{ _('Enviar por e-mail') }}</button>
+    </form>{% else %}<button class="botao claro" type="button" disabled title="{{ _('Cadastre o e-mail na ficha do colaborador.') if not r.u.email else _('O envio de e-mail ainda não está configurado na plataforma.') }}">{{ _('Enviar por e-mail') }}</button>{% endif %}
+    {% if zap_folha %}{{ zap_icone(zap_folha, _('Enviar pelo WhatsApp de {v1}', v1=r.u.primeiro_nome), 22, _('Enviar pelo WhatsApp')) }}{% endif %}
+    {% endif %}
     <button class="botao" type="button" onclick="window.print()">{{ _('Imprimir ou salvar em PDF') }}</button>
   </div>
   {% if flash %}<div class="aviso {{ 'erro' if flash.tipo == 'erro' }} nao-imprime">{{ flash.texto }}</div>{% endif %}

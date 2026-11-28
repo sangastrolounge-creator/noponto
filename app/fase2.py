@@ -14,7 +14,7 @@ from sqlalchemy.orm import Session
 from . import apuracao, paises, push, regras, setores
 from . import db as banco
 from .apuracao import MSG_FECHADO, TIPOS_AUSENCIA
-from .core import (avisar, conferir_senha, da_empresa, data_iso, exigir_csrf, gestor_logado,
+from .core import (avisar, base_url, conferir_senha, da_empresa, data_iso, exigir_csrf, gestor_logado,
                    ip, ir, render, usuario_logado)
 from .db import (PASTA_ANEXOS, Ajuste, AjusteBanco, Alerta, Ausencia, Fechamento,
                  FechamentoLinha, Feriado, Usuario, get_db)
@@ -519,10 +519,63 @@ def folha(request: Request, fid: int = Query(0, alias="func"), de: str = "", ate
     if not r:
         avisar(request, f"{f.primeiro_nome} não tem escala nem batidas nesse período.", "erro")
         return ir(f"/painel/fechamento?de={ini}&ate={fim}")
+    from . import email_envio
+    from .fase3 import zap
+    linha = linha_do_periodo(db, f.id, ini, fim)
     return render(request, "folha.html", u=u, e=e, r=r[0], ini=ini, fim=fim,
-                  linha=linha_do_periodo(db, f.id, ini, fim), modo="gestor",
+                  linha=linha, modo="gestor",
                   volta=f"/painel/fechamento?de={ini}&ate={fim}",
-                  fp=dados_folha(db, e, r[0], ini, fim), emitido=regras.agora_local(e), hm=_hm)
+                  fp=dados_folha(db, e, r[0], ini, fim), emitido=regras.agora_local(e), hm=_hm,
+                  zap_folha=zap(f.celular, _mensagem_folha(request, e, f, r[0], ini, fim, linha)),
+                  email_ok=bool(f.email) and email_envio.configurado())
+
+
+def _mensagem_folha(request: Request, e, f: Usuario, r: dict, ini: date, fim: date, linha) -> str:
+    """Texto que vai para o colaborador (WhatsApp e e-mail): o resumo do período e o link do app."""
+    from .core import plataforma
+    link = base_url(request) + (f"/app/folha/{linha.id}" if linha else "/app/folha")
+    saldo = r["saldo_final"] if e.controle == "banco" else r["saldo_periodo"]
+    linhas = [f"Olá, {f.primeiro_nome}! Sua folha de ponto de {ini:%d/%m/%Y} a {fim:%d/%m/%Y} ({e.nome}):",
+              f"Horas trabalhadas: {_hm(r['trabalhado']) or '00:00'}",
+              f"Horas previstas: {_hm(r['previsto']) or '00:00'}",
+              f"Horas extras: {_hm(r['extra_normal'] + r['extra_especial']) or '00:00'}",
+              f"Faltas: {r['faltas']}",
+              f"Saldo{' do banco de horas' if e.controle == 'banco' else ''}: {_hm(saldo, True)}"]
+    if linha and not linha.aceite_em:
+        linhas.append(f"Confira e assine no {plataforma()['nome']}: {link}")
+    else:
+        linhas.append(f"Veja os detalhes no {plataforma()['nome']}: {link}")
+    return "\n".join(linhas)
+
+
+@rota.post("/painel/folha/email", dependencies=CSRF)
+def folha_email(request: Request, tarefas_bg: BackgroundTasks, fid: int = Form(0, alias="func"),
+                de: str = Form(""), ate: str = Form(""), u: Usuario = Depends(gestor_logado),
+                db: Session = Depends(get_db)):
+    """Manda ao colaborador, por e-mail, o resumo da folha e o link para conferir e assinar."""
+    from . import email_envio
+    e = u.empresa
+    f = da_empresa(db, Usuario, fid, u)
+    sug = periodo_sugerido(db, e)
+    ini, fim = data_iso(de, sug[0]), data_iso(ate, sug[1])
+    volta = f"/painel/folha?func={f.id}&de={ini}&ate={fim}"
+    if not f.email:
+        avisar(request, f"{f.primeiro_nome} não tem e-mail na ficha.", "erro")
+        return ir(volta)
+    if not email_envio.configurado():
+        avisar(request, "O envio de e-mail ainda não está configurado na plataforma.", "erro")
+        return ir(volta)
+    r = paises.regras_de(e).apurar(db, e, ini, fim, f.id)
+    if not r:
+        return ir(volta)
+    texto = _mensagem_folha(request, e, f, r[0], ini, fim, linha_do_periodo(db, f.id, ini, fim))
+    tarefas_bg.add_task(email_envio.enviar, f.email,
+                        f"Folha de ponto de {ini:%d/%m/%Y} a {fim:%d/%m/%Y} — {e.nome}", texto)
+    regras.registrar(db, e.id, u.nome, "folha enviada",
+                     f"Folha de {f.nome} ({ini:%d/%m/%Y} a {fim:%d/%m/%Y}) enviada por e-mail.")
+    db.commit()
+    avisar(request, f"Folha enviada para {f.email}.")
+    return ir(volta)
 
 
 HORAS_RE = re.compile(r"^(\d{1,3}):([0-5]\d)$")
