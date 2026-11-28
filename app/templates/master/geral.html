@@ -13,6 +13,24 @@
   <div class="numero {{ 'ruim' if contagem.vencida }}"><div class="rotulo">{{ _('Vencidas') }}</div><div class="valor">{{ contagem.vencida }}</div><div class="nota">{{ contagem.bloqueada }} {{ _('bloqueada') if contagem.bloqueada == 1 else _('bloqueadas') }}</div></div>
 </div>
 
+{% if 'suporte' in u.areas_master %}{% set tid = empresa_teste_id() %}
+<div class="cartao" id="empresa-teste">
+  <h2 style="margin-top:0">{{ _('Empresa de testes') }}</h2>
+  <p class="suave">{{ _('Um restaurante fictício com 20 colaboradores, fotos e dados fictícios, o mês anterior fechado e o mês atual em aberto, para testar o sistema como cliente. Pode mexer à vontade: toda madrugada ela volta ao formato original.') }}</p>
+  <div class="acoes">
+    {% if tid %}
+    <form method="post" action="/master/empresas/{{ tid }}/entrar" class="inline"><input type="hidden" name="csrf" value="{{ csrf }}">
+      <button class="botao" type="submit">{{ _('Entrar na empresa de testes') }}</button></form>
+    <form method="post" action="/master/empresa-teste" class="inline" onsubmit="return confirm(this.dataset.confirma)" data-confirma="{{ _('Apagar tudo o que foi mudado e voltar a empresa de testes ao formato original?') }}"><input type="hidden" name="csrf" value="{{ csrf }}">
+      <button class="botao claro" type="submit">{{ _('Restaurar agora') }}</button></form>
+    {% else %}
+    <form method="post" action="/master/empresa-teste" class="inline"><input type="hidden" name="csrf" value="{{ csrf }}">
+      <button class="botao" type="submit">{{ _('Criar a empresa de testes') }}</button></form>
+    {% endif %}
+  </div>
+</div>
+{% endif %}
+
 <div class="cartao">
   <form method="get" action="/master" class="linha-form" style="margin-bottom:14px">
     <div><label for="q">{{ _('Buscar') }}</label><input type="text" id="q" name="q" value="{{ q }}" placeholder="{{ _('Empresa ou e-mail') }}"></div>
