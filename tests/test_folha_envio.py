@@ -73,7 +73,8 @@ def main():
     with SessionLocal() as db:
         db.get(Usuario, pid).email = None
         db.commit()
-    g.post("/painel/folha/email", data={"csrf": csrf(g, url), "func": str(pid), "de": de, "ate": ate})
+    assert 'action="/painel/folha/email"' not in g.get(url).text
+    g.post("/painel/folha/email", data={"csrf": csrf(g, "/painel/equipe"), "func": str(pid), "de": de, "ate": ate})
     assert len(enviados) == 1
     print("ok: envio da folha por e-mail e WhatsApp")
 
