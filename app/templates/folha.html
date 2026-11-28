@@ -18,7 +18,7 @@
 .fp-aberto { margin-left:6pt; padding:0 4pt; border:1px solid #c9a227; color:#8a6d00; border-radius:2pt; }
 .fp .logo-impresso { max-height:34pt; max-width:120pt; object-fit:contain; }
 .fp-faixa { background:var(--fp-faixa); color:#000; font-size:8pt; padding:2pt 4pt; margin-top:3pt; }
-.fp-dados { display:grid; grid-template-columns:1fr auto; gap:3pt 12pt; padding:4pt 4pt 3pt; font-size:6pt; }
+.fp-dados { display:grid; grid-template-columns:1fr auto; gap:2pt 12pt; padding:3pt 4pt 2pt; font-size:6pt; }
 .fp-dados span { font-size:7pt; color:var(--fp-tinta); margin-right:12pt; display:inline-block; min-width:30pt; }
 .fp-dados .fp-r span { min-width:0; margin-right:4pt; }
 .fp-dados.fp-colab { grid-template-columns:1.6fr 1fr 1fr; }
@@ -28,13 +28,13 @@
 .fp-quadro { margin-top:6pt; border:1px solid var(--fp-linha); }
 .fp-quadro th { font-weight:bold; font-size:6pt; color:var(--fp-tinta); border:1px solid var(--fp-linha); padding:3pt 2pt; text-align:center; }
 .fp-quadro .fp-cab { background:var(--fp-faixa); }
-.fp-quadro td { border-left:1px solid var(--fp-linha); border-right:1px solid var(--fp-linha); border-bottom:1px dotted #555; padding:1.5pt 3pt; font-size:5pt; text-align:center; }
+.fp-quadro td { border-left:1px solid var(--fp-linha); border-right:1px solid var(--fp-linha); border-bottom:1px dotted #555; padding:1.2pt 3pt; font-size:5pt; text-align:center; }
 .fp-quadro td.fp-dia, .fp-quadro td.fp-c { font-size:6pt; }
 .fp-quadro tr.fp-folga td { color:#8c8c8c; }
-.fp-dias { margin-top:8pt; }
-.fp-dias thead th { background:var(--fp-faixa); font-weight:normal; font-size:6pt; color:var(--fp-tinta); padding:2pt 3pt; text-align:center; }
+.fp-dias { margin-top:6pt; }
+.fp-dias thead th { background:var(--fp-faixa); font-weight:normal; font-size:6pt; color:var(--fp-tinta); padding:2pt 3pt; text-align:center; white-space:nowrap; }
 .fp-dias th.fp-col-data, .fp-dias th.fp-col-pontos { text-align:left; }
-.fp-dias td { border-bottom:1px dotted #555; padding:1.6pt 3pt; text-align:center; vertical-align:middle; color:var(--fp-tinta); }
+.fp-dias td { border-bottom:1px dotted #555; padding:1.15pt 3pt; text-align:center; vertical-align:middle; color:var(--fp-tinta); }
 .fp-dias td.fp-col-data { text-align:left; padding-left:12pt; width:30pt; white-space:nowrap; }
 .fp-dias td.fp-semana { text-align:left; width:52pt; white-space:nowrap; }
 .fp-dias td.fp-col-pontos { text-align:left; width:30%; }
@@ -48,21 +48,21 @@
 .fp-dias tfoot tr:first-child td { border-top:1.5px solid #000; }
 .fp-dias tfoot tr.fp-tab td { font-size:7pt; padding-top:2pt; border-bottom:1px solid #000; padding-bottom:3pt; }
 .fp-dias .fp-total-rot { text-align:right !important; }
-.fp-resumo { display:grid; grid-template-columns:1.1fr 1.1fr 1fr; gap:4pt 14pt; margin-top:8pt; font-size:6pt; }
-.fp-resumo > div > div { display:flex; justify-content:space-between; gap:6pt; padding:1.6pt 0; border-bottom:1px dotted #bdbdbd; }
+.fp-resumo { display:grid; grid-template-columns:1.1fr 1.1fr 1fr; gap:4pt 14pt; margin-top:6pt; font-size:6pt; }
+.fp-resumo > div > div { display:flex; justify-content:space-between; gap:6pt; padding:1.2pt 0; border-bottom:1px dotted #bdbdbd; }
 .fp-resumo b { font-size:7pt; white-space:nowrap; }
 .fp-resumo .fp-destaque { background:#eeeeee; padding:2pt 3pt; border-bottom:0; }
 .fp-resumo .fp-destaque b { font-weight:bold; }
 .fp-nota { font-size:5.5pt; margin:4pt 0 0; }
-.fp-declara { font-size:7pt; color:#000; margin:16pt 0 0; }
+.fp-declara { font-size:7pt; color:#000; margin:10pt 0 0; }
 .fp-assinado { font-size:6pt; color:#127a3a; margin:3pt 0 0; }
-.fp-assinaturas { display:grid; grid-template-columns:1fr 1fr; gap:30pt; margin-top:26pt; }
+.fp-assinaturas { display:grid; grid-template-columns:1fr 1fr; gap:30pt; margin-top:16pt; }
 .fp-assinaturas > div { border-top:1px solid #000; text-align:center; padding-top:3pt; font-size:7pt; color:#000; }
-.fp-rodape-notas { margin-top:8pt; text-align:right; font-size:7pt; color:#000; }
-.fp-emissao { display:flex; justify-content:space-between; margin-top:14pt; font-size:6pt; color:#000; }
+.fp-rodape-notas { margin-top:5pt; text-align:right; font-size:7pt; color:#000; }
+.fp-emissao { display:flex; justify-content:space-between; margin-top:6pt; font-size:6pt; color:#000; }
 @media print {
   @page { size:A4; margin:0; }
-  .fp { box-shadow:none; width:auto; padding:9mm 10mm 8mm; }
+  .fp { box-shadow:none; width:auto; padding:7mm 10mm 4mm; }
   .fp-dias tr { break-inside:avoid; }
 }
 @media (max-width:820px) { .fp { width:210mm; max-width:none; } }
