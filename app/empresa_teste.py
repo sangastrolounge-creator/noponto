@@ -218,7 +218,7 @@ def _ponto(db: Session, e: Empresa, u: Usuario, ini_h: str, fim_h: str, folgas: 
         if perfil == "extra" and r.random() < 0.35:
             sai += r.randint(40, 85)
         pausa = 4 * 60 + r.randint(-10, 15)
-        volta = pausa + 60 + r.randint(-3, 6)
+        volta = pausa + 60 + r.randint(0, 6)    # intervalo de 1 hora, nunca menos
         base = datetime.combine(d, _hm(ini_h))
         fim_dt = datetime.combine(d + timedelta(days=1 if noite else 0), _hm(fim_h))
         marcas = [("entrada", base + timedelta(minutes=entra)),
