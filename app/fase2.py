@@ -406,6 +406,106 @@ def linha_do_periodo(db: Session, usuario_id: int, ini: date, fim: date) -> Fech
         FechamentoLinha.usuario_id == usuario_id, Fechamento.inicio == ini, Fechamento.fim == fim))
 
 
+DIAS_SEMANA = ("segunda-feira", "terça-feira", "quarta-feira", "quinta-feira", "sexta-feira", "sábado", "domingo")
+
+
+def _hm(m: int | None, sinal: bool = False) -> str:
+    """Minutos em HH:MM (como nas folhas de ponto impressas). sinal: '-' para negativo."""
+    if m is None or (not m and not sinal):
+        return ""
+    neg = m < 0
+    m = abs(int(m))
+    txt = f"{m // 60:02d}:{m % 60:02d}"
+    return ("-" + txt) if neg else txt
+
+
+def dados_folha(db: Session, e, r: dict, ini: date, fim: date) -> dict:
+    """Tudo o que a folha de ponto impressa mostra: empregador, colaborador, quadro de horários,
+    as linhas do dia (pontos, trabalhadas, abono, previstas, extras, atrasos, noturnas, saldo) e os totais."""
+    from .db import DadosRH, Local, Setor
+    from .rep import fmt_doc
+    u = r["u"]
+    rh = db.scalar(select(DadosRH).where(DadosRH.usuario_id == u.id).execution_options(alcance_livre=True))
+    local = db.get(Local, u.local_id) if u.local_id else None
+    setor = db.get(Setor, u.setor_id) if u.setor_id else None
+    nomes_locais = {x.id: x.nome for x in db.scalars(select(Local).where(Local.empresa_id == e.id))}
+    principal = e.rep_local or "Principal"
+    # Quadro de horários: o horário mais comum de cada dia da semana no período
+    por_dia: dict[int, dict] = {}
+    for d in r["dias"]:
+        t = d["turno"]
+        if not t or t.folga or not t.inicio or not t.fim:
+            continue
+        if t.intervalo_inicio and t.intervalo_min:
+            h, mi = map(int, t.intervalo_inicio.split(":"))
+            volta = (h * 60 + mi + t.intervalo_min) % 1440
+            periodos = (f"{t.inicio} às {t.intervalo_inicio}", f"{volta // 60:02d}:{volta % 60:02d} às {t.fim}")
+        else:
+            periodos = (f"{t.inicio} às {t.fim}",)
+        chave = (periodos, regras.minutos_turno(t), nomes_locais.get(t.local_id, ""))
+        cont = por_dia.setdefault(d["dia"].weekday(), {})
+        cont[chave] = cont.get(chave, 0) + 1
+    quadro = []
+    for wd in (6, 0, 1, 2, 3, 4, 5):   # domingo primeiro, como nas folhas impressas
+        if wd in por_dia:
+            (periodos, total, lugar), _ = max(por_dia[wd].items(), key=lambda x: x[1])
+            quadro.append({"dia": DIAS_SEMANA[wd], "periodos": list(periodos) + [""] * (6 - len(periodos)),
+                           "total": _hm(total), "local": lugar})
+        else:
+            quadro.append({"dia": DIAS_SEMANA[wd], "periodos": [""] * 6, "total": "", "local": "", "folga": True})
+    linhas = []
+    tot = dict(trabalhado=0, abono=0, previsto=0, extra=0, debito=0, noturno=0, saldo=0)
+    for d in r["dias"]:
+        t, aus, fer = d["turno"], d["ausencia"], d["feriado"]
+        batidas = []
+        for a, b in d["pares"]:
+            par = []
+            for x in (a, b):
+                if x:
+                    par.append(("(m)" if x.manual else "") + regras.para_local(e, x.momento).strftime("%H:%M"))
+            batidas.append(" ".join(par) + " |")
+        pontos = " ".join(batidas)
+        abono = 0
+        if d["falta"] and not (aus and aus.tipo == "suspensao"):
+            pontos = "FALTA NÃO JUSTIFICADA"
+        elif aus:
+            rotulo = TIPOS_AUSENCIA.get(aus.tipo, "Ausência").upper()
+            pontos = (pontos + f" ({rotulo})") if pontos else rotulo
+            if aus.tipo != "suspensao" and t and not t.folga and not fer:
+                abono = regras.minutos_turno(t)
+        elif fer:
+            pontos = (pontos + f" (FERIADO: {fer})") if pontos else f"FERIADO: {fer}"
+        elif t and t.folga and not pontos:
+            pontos = "FOLGA"
+        elif not pontos:
+            pontos = "-"
+        previsto = d["previsto"]
+        saldo = d["extra"] - d["debito"] - (previsto if d["falta"] else 0)
+        linhas.append({"data": d["dia"].strftime("%d/%m"), "semana": DIAS_SEMANA[d["dia"].weekday()],
+                       "pontos": pontos, "trabalhado": _hm(d["trabalhado"]), "abono": _hm(abono),
+                       "previsto": _hm(previsto), "extra": _hm(d["extra"]), "debito": _hm(d["debito"]),
+                       "noturno": _hm(d["noturno"]), "saldo": _hm(saldo) if (saldo or previsto or d["trabalhado"]) else "",
+                       "negativo": saldo < 0, "positivo": saldo > 0, "descanso": d["especial"] and not d["trabalhado"],
+                       "falta": d["falta"], "marcas": d["marcas"], "manual": any(x and x.manual for p in d["pares"] for x in p)})
+        for k, v in (("trabalhado", d["trabalhado"]), ("abono", abono), ("previsto", previsto),
+                     ("extra", d["extra"]), ("debito", d["debito"]), ("noturno", d["noturno"]), ("saldo", saldo)):
+            tot[k] += v
+    return {
+        "empregador": {"nome": e.nome, "doc": fmt_doc(e.cpf_cnpj), "endereco": e.endereco,
+                       "local": local.nome if local else principal},
+        "colaborador": {"nome": u.nome, "cpf": fmt_doc(rh.cpf) if rh and rh.cpf else "",
+                        "codigo": (rh.matricula if rh and rh.matricula else f"{u.id:06d}"),
+                        "admissao": u.data_admissao.strftime("%d/%m/%Y") if u.data_admissao else "",
+                        "ctps": rh.ctps_numero if rh else "", "serie": rh.ctps_serie if rh else "",
+                        "cargo": u.cargo or "", "centro": (rh.centro_custo if rh and rh.centro_custo else
+                                                          (setor.nome if setor else ""))},
+        "quadro": quadro, "linhas": linhas,
+        "tot": {k: _hm(v, sinal=(k == "saldo")) or ("00:00" if k != "saldo" else "00:00") for k, v in tot.items()},
+        "saldo_negativo": tot["saldo"] < 0, "trab_abono": _hm(tot["trabalhado"] + tot["abono"]) or "00:00",
+        "manual": any(x["manual"] for x in linhas),
+    }
+
+
 @rota.get("/painel/folha")
 def folha(request: Request, fid: int = Query(0, alias="func"), de: str = "", ate: str = "",
           u: Usuario = Depends(gestor_logado), db: Session = Depends(get_db)):
@@ -421,7 +521,8 @@ def folha(request: Request, fid: int = Query(0, alias="func"), de: str = "", ate
         return ir(f"/painel/fechamento?de={ini}&ate={fim}")
     return render(request, "folha.html", u=u, e=e, r=r[0], ini=ini, fim=fim,
                   linha=linha_do_periodo(db, f.id, ini, fim), modo="gestor",
-                  volta=f"/painel/fechamento?de={ini}&ate={fim}")
+                  volta=f"/painel/fechamento?de={ini}&ate={fim}",
+                  fp=dados_folha(db, e, r[0], ini, fim), emitido=regras.agora_local(e), hm=_hm)
 
 
 HORAS_RE = re.compile(r"^(\d{1,3}):([0-5]\d)$")
@@ -485,7 +586,9 @@ def app_folha_ver(request: Request, lid: int, u: Usuario = Depends(usuario_logad
     if not r:
         return ir("/app/folha")
     return render(request, "folha.html", u=u, e=u.empresa, r=r[0], ini=f.inicio, fim=f.fim,
-                  linha=linha, modo="app", volta="/app/folha")
+                  linha=linha, modo="app", volta="/app/folha",
+                  fp=dados_folha(db, u.empresa, r[0], f.inicio, f.fim), emitido=regras.agora_local(u.empresa),
+                  hm=_hm)
 
 
 @rota.post("/app/folha/{lid}", dependencies=CSRF)

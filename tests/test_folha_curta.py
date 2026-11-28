@@ -85,18 +85,18 @@ def main():
     assert "Suspensão disciplinar" in g.get("/painel/ausencias").text
 
     folha = g.get(f"/painel/folha?func={mid}&de={SEG}&ate={qui}").text
-    corpo = folha.split("<tbody>")[1].split("</tbody>")[0]
+    corpo = folha.split('class="fp-dias"')[1].split("<tbody>")[1].split("</tbody>")[0]
     assert "Falta" in corpo and "Suspensão" in corpo and "Atestado" in corpo
     assert "noturnas" not in corpo and "hora reduzida" not in corpo and "lançada à mão" not in corpo
     noite = regras_fmt(dias[SEG]["noturno"])
-    assert "<th>Noturno</th>" in folha and noite in corpo
+    assert "<th>NOTURNAS</th>" in folha and noite in corpo
     assert noite in folha.split("<tfoot>")[1]                  # total do período
 
     print("OK: folha de ponto com observações curtas e noturno passou")
 
 
 def regras_fmt(m):
-    return f"{m // 60}h{m % 60:02d}"
+    return f"{m // 60:02d}:{m % 60:02d}"
 
 
 if __name__ == "__main__":

@@ -205,8 +205,8 @@ def main():
     assert "Ana Souza" in horas and "4h00" in horas and "8h00" in horas and "2h05" in horas
     folha = g.get(f"/painel/folha?func={ids['Ana']}&de={SEG}&ate={SEX}").text
     assert "Folha de ponto" in folha and "Feriado" in folha and "Atestado" in folha
-    assert "período ainda aberto" in folha and "27h40" in folha
-    linhas_folha = folha.split("<tbody>")[1].split("</tbody>")[0]
+    assert "período ainda aberto" in folha and "27:40" in folha
+    linhas_folha = folha.split('class="fp-dias"')[1].split("<tbody>")[1].split("</tbody>")[0]
     assert "intervalo de 60 min descontado" not in linhas_folha and "lançada à mão" not in linhas_folha
 
     # ---- fechar o período: trava tudo
@@ -255,7 +255,7 @@ def main():
     config(g, tg, pct_extra_normal="60", pct_extra_especial="120")
     assert "Extras (60%)" in g.get("/painel/fechamento").text
     assert "(50%)" in g.get(f"/painel/fechamento/{fid}/planilha.csv").text
-    assert "Extras em folga/feriado (100%)" in ana.get(f"/app/folha/{la}").text
+    assert "Hora extra em folga/feriado (100%):" in ana.get(f"/app/folha/{la}").text
     config(g, tg, pct_extra_normal="999")
     assert "percentuais de hora extra" in g.get("/painel/config").text
     config(g, tg)
