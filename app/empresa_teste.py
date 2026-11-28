@@ -5,8 +5,9 @@
 - Ponto batido do primeiro dia do mês anterior até agora, com atrasos, horas extras, faltas, atestado e
   uma saída esquecida, sempre iguais (as variações saem de um sorteio com semente fixa).
 - O mês anterior fechado (a maioria já assinou a folha); o mês atual em aberto.
-- Criada pelo Master (Master -> Empresas -> Empresa de testes). Quem entra é o Master, como suporte:
-  o gestor fictício não tem senha e os colaboradores não têm como entrar.
+- Criada pelo Master (Master -> Empresas -> Empresa de testes). O Master entra como suporte, ou gera senhas
+  provisórias (mostradas só na tela) para o gestor e uma colaboradora entrarem pelo login normal, no celular
+  ou no app. As senhas somem na restauração da madrugada.
 - Pode ser mexida à vontade: toda madrugada (depois das 03:00 de Brasília) ela volta ao formato original,
   com as datas andando junto (o "mês anterior" é sempre o anterior ao de hoje). O Master também pode
   restaurar na hora.
@@ -31,7 +32,7 @@ log = logging.getLogger("empresa_teste")
 CHAVE_ID = "empresa_teste_id"
 CHAVE_DIA = "empresa_teste_restaurada"
 HORA_RESTAURAR = 3                 # a partir das 03:00 (horário da empresa)
-from .paises.teste_dados import (ATESTADO_OBS, CIDADE, CONTRATO, ENDERECO, EQUIPE, FALTA_NO_MES,  # noqa: E402
+from .paises.teste_dados import (ATESTADO_OBS, CIDADE, COLAB_ACESSO, CONTRATO, ENDERECO, EQUIPE, FALTA_NO_MES,  # noqa: E402
                                    FUSO, GESTOR_EMAIL, GESTOR_NOME, LAT, LNG, NACIONALIDADE, NOME, OBS,
                                    SEM_ASSINAR, SETORES)
 
@@ -109,7 +110,7 @@ def criar(db: Session, eid: int | None = None, hoje_local: datetime | None = Non
                 endereco=ENDERECO, controle="extra",
                 isenta=True, ativo=True, segmento="restaurante", triagem_em=agora, abre="06:00", fecha="02:30",
                 obs_master=OBS, criado_em=agora,
-                uf="MA", porte="pequena")
+                uf="MA", porte="pequena", bloquear_fora=False)   # ponto aceito de qualquer lugar (fica marcado)
     if eid:
         e.id = eid
     p = _plano(db)
@@ -283,7 +284,9 @@ def restaurar_se_preciso(agora_l: datetime | None = None) -> bool:
 # ------------------------------------------------------------------ Master
 from fastapi import APIRouter, Depends, Request  # noqa: E402
 
-from .core import admin_logado, avisar, exigir_csrf, ir  # noqa: E402
+import secrets  # noqa: E402
+
+from .core import admin_logado, avisar, base_url, exigir_csrf, gerar_hash, ir, render  # noqa: E402
 from .db import get_db  # noqa: E402
 
 rota = APIRouter()
@@ -303,3 +306,28 @@ def master_restaurar(request: Request, u: Usuario = Depends(admin_logado), db: S
     avisar(request, "Empresa de testes criada: 20 colaboradores, mês anterior fechado e mês atual em aberto."
            if nova else "Empresa de testes de volta ao formato original.")
     return ir("/master")
+
+
+@rota.post("/master/empresa-teste/senhas", dependencies=[Depends(exigir_csrf)])
+def master_senhas(request: Request, u: Usuario = Depends(admin_logado), db: Session = Depends(get_db)):
+    """Senhas provisórias do gestor e de uma colaboradora da empresa de testes (aparecem só nesta tela)."""
+    eid = empresa_id(db)
+    if "suporte" not in u.areas_master or not eid or not db.get(Empresa, eid):
+        avisar(request, "Crie a empresa de testes antes de gerar as senhas.", "erro")
+        return ir("/master")
+    gestor = db.scalar(select(Usuario).where(Usuario.empresa_id == eid, Usuario.email == GESTOR_EMAIL))
+    colab = db.scalar(select(Usuario).where(Usuario.empresa_id == eid, Usuario.nome == COLAB_ACESSO))
+    if not gestor or not colab or not gestor.ativo or not colab.ativo:
+        avisar(request, "Restaure a empresa de testes e tente de novo.", "erro")
+        return ir("/master")
+    senhas = {}
+    for pessoa in (gestor, colab):
+        s = secrets.token_urlsafe(9)
+        pessoa.senha_hash = gerar_hash(s)
+        pessoa.convite_token = None
+        senhas[pessoa.id] = s
+    regras.registrar(db, eid, u.nome, "empresa de testes", "Senhas provisórias de teste geradas pelo Master.")
+    db.commit()
+    return render(request, "master/empresa_teste_senhas.html", u=u, e=u.empresa, aba="master", sub="geral",
+                  entrar_url=f"{base_url(request)}/entrar", gestor=gestor, colab=colab,
+                  senha_gestor=senhas[gestor.id], senha_colab=senhas[colab.id])

@@ -1,0 +1,27 @@
+{% extends "master/base.html" %}
+{% block master %}
+<div class="cabecalho">
+  <div><h1>{{ _('Acessos da empresa de testes') }}</h1>
+    <p class="suave" style="margin:0">{{ _('As senhas aparecem só agora. Elas deixam de valer na restauração da madrugada (ou no botão Restaurar agora); depois é só gerar de novo.') }}</p></div>
+  <a class="botao claro" href="/master">{{ _('Voltar') }}</a>
+</div>
+<div class="grade">
+  <div class="cartao">
+    <h2 style="margin-top:0">{{ _('Gestor') }}</h2>
+    <p class="suave">{{ _('Painel do gestor, como um cliente.') }}</p>
+    <label>{{ _('E-mail') }}</label>
+    <input type="text" readonly value="{{ gestor.email }}" onclick="this.select()" aria-label="{{ _('E-mail do gestor') }}">
+    <label style="margin-top:10px">{{ _('Senha provisória') }}</label>
+    <input type="text" readonly value="{{ senha_gestor }}" onclick="this.select()" aria-label="{{ _('Senha do gestor') }}">
+  </div>
+  <div class="cartao">
+    <h2 style="margin-top:0">{{ _('Colaboradora') }}</h2>
+    <p class="suave">{{ _('{v1}, no app de ponto (celular ou navegador). O ponto vale de qualquer lugar e fica marcado como fora do local.', v1=colab.nome) }}</p>
+    <label>{{ _('Celular (usuário)') }}</label>
+    <input type="text" readonly value="{{ colab.celular }}" onclick="this.select()" aria-label="{{ _('Celular da colaboradora') }}">
+    <label style="margin-top:10px">{{ _('Senha provisória') }}</label>
+    <input type="text" readonly value="{{ senha_colab }}" onclick="this.select()" aria-label="{{ _('Senha da colaboradora') }}">
+  </div>
+</div>
+<p class="pequeno suave">{{ _('Entre em {v1}. Para usar os dois ao mesmo tempo, abra um deles numa janela anônima ou em outro aparelho.', v1=entrar_url) }}</p>
+{% endblock %}

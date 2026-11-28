@@ -128,6 +128,28 @@ def main():
     with SessionLocal() as db:
         assert db.get(Empresa, eid).nome == empresa_teste.NOME and retrato(db, eid) == antes
 
+    # senhas de acesso: aparecem só na tela do Master; gestor entra no painel e a colaboradora no app
+    r = m.post("/master/empresa-teste/senhas", data={"csrf": csrf(m, "/master")})
+    assert r.status_code == 200, r.status_code
+    campos = re.findall(r'readonly value="([^"]+)"', r.text)
+    email, senha_g, celular, senha_c = campos[:4]
+    assert email == empresa_teste.GESTOR_EMAIL and celular.startswith("00")
+    g = TestClient(app, follow_redirects=False)
+    r = g.post("/entrar", data={"csrf": csrf(g, "/entrar"), "login": email, "senha": senha_g})
+    assert r.status_code == 303 and r.headers["location"].startswith("/painel"), r.headers.get("location")
+    assert "Empresa de testes." in g.get("/painel/equipe").text
+    c = TestClient(app, follow_redirects=False)
+    r = c.post("/entrar", data={"csrf": csrf(c, "/entrar"), "login": celular, "senha": senha_c})
+    assert r.status_code == 303 and r.headers["location"].startswith("/app"), r.headers.get("location")
+    assert c.get("/app").status_code == 200
+    with SessionLocal() as db:
+        assert not db.get(Empresa, eid).bloquear_fora     # ponto de teste vale de qualquer lugar
+    # a restauração apaga as senhas
+    m.post("/master/empresa-teste", data={"csrf": csrf(m, "/master")})
+    g2 = TestClient(app, follow_redirects=False)
+    r = g2.post("/entrar", data={"csrf": csrf(g2, "/entrar"), "login": email, "senha": senha_g})
+    assert r.status_code == 400
+
     # outra empresa não é afetada pela restauração
     with SessionLocal() as db:
         outra = db.scalar(select(Empresa).where(Empresa.nome == "Plataforma"))
