@@ -101,6 +101,40 @@ def datas_iphone(p):
     nav.close()
 
 
+def ajuda(p):
+    """Botão de ajuda do painel aberto, com uma resposta de exemplo (o Claude não é chamado: a rota é simulada)."""
+    import sqlite3
+    c = sqlite3.connect("dados/visualizar.db")
+    c.execute("insert or replace into config (chave, valor) values ('anthropic_api_key', 'sk-capturas')")
+    c.commit()
+    resposta = json.dumps({"chamado": False, "resposta": "Para mandar ao contador:\n- Cadastre o e-mail dele em "
+                           "Configurações -> Empresa e regras -> E-mail do contador.\n- Volte em Fechamento e toque "
+                           "em Enviar ao contador na linha do período fechado."})
+    nav = p.chromium.launch()
+    for tela, opc in TELAS.items():
+        for tema in ("light", "dark"):
+            ctx = nav.new_context(color_scheme=tema, locale="pt-BR", **opc)
+            pag = ctx.new_page()
+            pag.route("**/painel/ajuda/mensagem", lambda r: r.fulfill(status=200, content_type="application/json",
+                                                                       body=resposta))
+            pag.goto(BASE + "/entrar")
+            pag.fill("input[name=login], input[type=email], input[type=text]", "demo@noponto.test")
+            pag.fill("input[type=password]", "demo1234")
+            pag.click("form button[type=submit]")
+            pag.wait_for_load_state("networkidle")
+            pag.goto(BASE + "/painel/fechamento", wait_until="networkidle")
+            sufixo = f"{tela}-{'claro' if tema == 'light' else 'escuro'}"
+            pag.screenshot(path=str(SAIDA / f"ajuda-botao-{sufixo}.png"))
+            pag.click("#aj-botao")
+            pag.click("#aj-sug button:nth-child(3)")
+            pag.wait_for_timeout(500)
+            pag.screenshot(path=str(SAIDA / f"ajuda-aberta-{sufixo}.png"))
+            ctx.close()
+    nav.close()
+    c.execute("delete from config where chave = 'anthropic_api_key'")
+    c.commit()
+
+
 def teste_gratis(p):
     """Barra do teste grátis no menu lateral, nos dois temas."""
     import sqlite3
@@ -340,6 +374,8 @@ def main():
             crescimento(p)
         if not so or "totem" in so:
             totem(p)
+        if not so or "ajuda" in so:
+            ajuda(p)
         if not so or "teste" in so:
             teste_gratis(p)  # por último: muda a empresa de demonstração
     print("capturas:", len(list(SAIDA.glob("*.png"))))

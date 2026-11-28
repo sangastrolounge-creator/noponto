@@ -28,7 +28,7 @@ ETAPAS = [("novo", "Novo"), ("contato", "Em contato"), ("proposta", "Proposta"),
 NOME_ETAPA = dict(ETAPAS)
 ORIGENS = {"chat": "Chat do site", "teste": "Conta de teste", "manual": "Cadastro manual",
            "indicacao": "Indicação", "whatsapp": "WhatsApp", "email": "E-mail", "instagram": "Instagram",
-           "espera": "Lista de espera (EUA)"}
+           "espera": "Lista de espera (EUA)", "suporte": "Ajuda do painel"}
 PAISES_LEAD = {"BR": "Brasil", "US": "Estados Unidos"}
 MANUAIS = ["manual", "instagram", "indicacao", "whatsapp"]   # origens que a equipe escolhe ao cadastrar
 TIPOS = {"nota": "Anotação", "ligacao": "Ligação", "whatsapp": "WhatsApp", "email": "E-mail",

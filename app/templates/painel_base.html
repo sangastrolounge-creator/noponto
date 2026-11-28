@@ -164,6 +164,7 @@
   {% if flash %}<div class="aviso {{ 'erro' if flash.tipo == 'erro' }}">{{ flash.texto }}</div>{% endif %}
   {% block conteudo %}{% endblock %}
 </main>
+{% if aba != 'master' and ajuda_disponivel(u) %}{% include "_ajuda.html" %}{% endif %}
 {% if aba == 'hoje' and not u.guia_visto and not suporte %}
 <dialog id="convite-guia" aria-labelledby="convite-guia-titulo">
   <h2 id="convite-guia-titulo">{{ _('Bem-vindo, {v1}!', v1=(u.primeiro_nome)) }}</h2>
