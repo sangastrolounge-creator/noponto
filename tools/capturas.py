@@ -111,17 +111,21 @@ def ajuda(p):
                            "Configurações -> Empresa e regras -> E-mail do contador.\n- Volte em Fechamento e toque "
                            "em Enviar ao contador na linha do período fechado."})
     nav = p.chromium.launch()
+    ctx = nav.new_context(locale="pt-BR")   # entra uma vez só (a tela de entrar limita tentativas seguidas)
+    pag = ctx.new_page()
+    pag.goto(BASE + "/entrar")
+    pag.fill("input[name=login], input[type=email], input[type=text]", "demo@noponto.test")
+    pag.fill("input[type=password]", "demo1234")
+    pag.click("form button[type=submit]")
+    pag.wait_for_load_state("networkidle")
+    sessao = ctx.storage_state()
+    ctx.close()
     for tela, opc in TELAS.items():
         for tema in ("light", "dark"):
-            ctx = nav.new_context(color_scheme=tema, locale="pt-BR", **opc)
+            ctx = nav.new_context(color_scheme=tema, locale="pt-BR", storage_state=sessao, **opc)
             pag = ctx.new_page()
             pag.route("**/painel/ajuda/mensagem", lambda r: r.fulfill(status=200, content_type="application/json",
                                                                        body=resposta))
-            pag.goto(BASE + "/entrar")
-            pag.fill("input[name=login], input[type=email], input[type=text]", "demo@noponto.test")
-            pag.fill("input[type=password]", "demo1234")
-            pag.click("form button[type=submit]")
-            pag.wait_for_load_state("networkidle")
             pag.goto(BASE + "/painel/fechamento", wait_until="networkidle")
             sufixo = f"{tela}-{'claro' if tema == 'light' else 'escuro'}"
             pag.screenshot(path=str(SAIDA / f"ajuda-botao-{sufixo}.png"))
