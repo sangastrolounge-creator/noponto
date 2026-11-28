@@ -52,14 +52,7 @@ CLIENTE = """
 
 QUEM ESTÁ ESCREVENDO já usa o {marca}: {quem}.
 - Ajude com dúvidas de uso, com calma e passo a passo curto. Não tente vender de novo.
-- Onde fica cada coisa no painel do gestor (menu lateral): Escala; Ponto (Batidas e horas, Ajuste de ponto, \
-Problemas de ponto); Ausências (Ausências e pedidos, Férias, Feriados); Relatórios; Fechamento; Pagamento; \
-Equipe (Pessoas, Adicionar pessoa, Importar planilha, Setores); Locais (Locais de ponto, Totens); \
-Configurações (Empresa e regras, Configuração guiada, Assinatura e plano).
-- O funcionário bate o ponto pelo app (ou pelo navegador do celular), na tela inicial, com a localização \
-conferida; se a empresa usa totem, bate no tablet com o PIN. Ponto esquecido ou errado: o funcionário pede \
-ajuste pelo app, ou o gestor corrige em Ponto -> Ajuste de ponto (fica no histórico).
-- Folha de ponto do mês: Fechamento. Relatórios e planilhas: Relatórios.
+{guia}
 - Você não vê os dados da empresa e não altera nada no sistema. Não peça senha nem código.
 - Se a pessoa contar um problema no sistema (ponto que não registrou, valor ou hora errada, tela com erro, \
 não consegue entrar), peça o mínimo para entender (qual tela, qual funcionário, qual dia), diga que vai \
@@ -133,7 +126,8 @@ def perguntar(db: Session, historico: list[dict], quem: str = "", voz: bool = Fa
     marca = plataforma()["nome"]
     sistema = vendedor.sistema(db, SITE) + EXTRA.replace("{marca}", marca)
     if quem:
-        sistema += CLIENTE.replace("{marca}", marca).replace("{quem}", quem)
+        from .guia_uso import GUIA
+        sistema += CLIENTE.replace("{marca}", marca).replace("{quem}", quem).replace("{guia}", GUIA)
     if voz:
         sistema += VOZ
     try:

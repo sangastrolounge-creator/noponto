@@ -1,0 +1,100 @@
+{# Botão de ajuda no canto das telas do gestor: chat com o assistente que explica o passo a passo (ver app/ajuda.py). #}
+<style>
+  .aj-botao{position:fixed;right:20px;bottom:20px;z-index:50;height:48px;padding:0 16px 0 12px;border-radius:99px;border:0;cursor:pointer;
+    background:var(--degrade);color:#fff;box-shadow:var(--sombra-alta);display:flex;align-items:center;gap:8px;font:600 14px/1 var(--fonte);transition:transform .15s}
+  .aj-botao:hover{transform:translateY(-2px)}
+  .aj-botao svg{width:22px;height:22px}
+  .aj-janela{position:fixed;right:20px;bottom:80px;z-index:51;width:min(380px,calc(100vw - 24px));height:min(540px,calc(100dvh - 120px));
+    background:var(--cartao);color:var(--texto);border:1px solid var(--borda);border-radius:18px;box-shadow:var(--sombra-alta);
+    display:flex;flex-direction:column;overflow:hidden;font:14px/1.45 var(--fonte)}
+  .aj-janela[hidden]{display:none}
+  .aj-topo{background:var(--degrade);color:#fff;padding:12px 14px;display:flex;align-items:center;gap:10px}
+  .aj-topo strong{display:block;font-size:15px}.aj-topo span{font-size:12px;opacity:.9}
+  .aj-topo button{margin-left:auto;background:none;border:0;color:#fff;font-size:22px;cursor:pointer;line-height:1}
+  .aj-msgs{flex:1;overflow-y:auto;padding:12px;display:flex;flex-direction:column;gap:8px;background:var(--fundo)}
+  .aj-m{max-width:88%;padding:9px 12px;border-radius:14px;white-space:pre-wrap;word-wrap:break-word}
+  .aj-m.eu{align-self:flex-end;background:var(--cor);color:#fff;border-bottom-right-radius:4px}
+  .aj-m.ele{align-self:flex-start;background:var(--cartao);border:1px solid var(--borda);border-bottom-left-radius:4px}
+  .aj-m.digitando{opacity:.7;font-style:italic}
+  .aj-m.chamado{align-self:center;background:none;border:0;color:var(--ok);font-size:12px;font-weight:600;padding:2px 8px}
+  .aj-sug{display:flex;flex-wrap:wrap;gap:6px;padding:0 12px 8px;background:var(--fundo)}
+  .aj-sug button{border:1px solid var(--borda);background:var(--cartao);color:var(--cor-texto);border-radius:99px;padding:6px 10px;font:inherit;font-size:12.5px;cursor:pointer}
+  .aj-form{display:flex;gap:8px;padding:10px;border-top:1px solid var(--borda)}
+  .aj-form input{flex:1;border:1px solid var(--campo-borda);background:var(--campo-fundo);color:var(--texto);border-radius:12px;padding:10px 12px;font:inherit;min-width:0}
+  .aj-form button{border:0;border-radius:12px;background:var(--cor);color:#fff;padding:0 14px;font-weight:700;cursor:pointer}
+  .aj-aviso{font-size:11px;color:var(--suave);text-align:center;padding:0 12px 8px}
+  @media (max-width:900px){.aj-botao{right:14px;bottom:calc(14px + env(safe-area-inset-bottom));width:48px;padding:0;justify-content:center}.aj-botao span{display:none}
+    .aj-janela{right:12px;bottom:calc(72px + env(safe-area-inset-bottom));height:min(520px,calc(100dvh - 100px))}}
+  @media print{.aj-botao,.aj-janela{display:none!important}}
+  @media (prefers-reduced-motion:reduce){.aj-botao{transition:none}}
+</style>
+<button class="aj-botao" id="aj-botao" type="button" aria-expanded="false" aria-controls="aj-janela" title="{{ _('Tirar uma dúvida sobre esta tela') }}">
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"/><path d="M10 9.2a2 2 0 0 1 3.9.6c0 1.3-1.9 1.6-1.9 2.8"/><path d="M12 14.6h.01"/></svg>
+  <span>{{ _('Ajuda') }}</span>
+</button>
+<div class="aj-janela" id="aj-janela" role="dialog" aria-label="{{ _('Ajuda do {v1}', v1=app_nome) }}" hidden>
+  <div class="aj-topo">
+    <div><strong>{{ _('Ajuda') }}</strong><span>{{ _('Assistente do {v1} · responde na hora', v1=app_nome) }}</span></div>
+    <button type="button" id="aj-fechar" aria-label="{{ _('Fechar') }}">×</button>
+  </div>
+  <div class="aj-msgs" id="aj-msgs" aria-live="polite"></div>
+  <div class="aj-sug" id="aj-sug">
+    <button type="button">{{ _('Como uso esta tela?') }}</button>
+    <button type="button">{{ _('Como corrijo um ponto?') }}</button>
+    <button type="button">{{ _('Como mando a folha ao contador?') }}</button>
+  </div>
+  <form class="aj-form" id="aj-form" autocomplete="off">
+    <input id="aj-texto" maxlength="600" placeholder="{{ _('Escreva sua dúvida…') }}" aria-label="{{ _('Sua dúvida') }}">
+    <button type="submit">{{ _('Enviar') }}</button>
+  </form>
+  <div class="aj-aviso">{{ _('Respostas automáticas. O assistente não vê nem altera os dados da empresa.') }}</div>
+</div>
+<script>
+(function () {
+  function g(i) { return document.getElementById(i); }
+  var jan = g("aj-janela"), bot = g("aj-botao"), msgs = g("aj-msgs"), historico = [], ocupado = false;
+  var CHAVE = "aj-conversa";
+  try { historico = JSON.parse(sessionStorage.getItem(CHAVE) || "[]") || []; } catch (e) { historico = []; }
+  function guardar() { try { sessionStorage.setItem(CHAVE, JSON.stringify(historico.slice(-12))); } catch (e) {} }
+  function add(quem, txt, cls) {
+    var d = document.createElement("div"); d.className = "aj-m " + quem + (cls ? " " + cls : ""); d.textContent = txt;
+    msgs.appendChild(d); msgs.scrollTop = 1e6; return d;
+  }
+  function tela() {
+    var h = document.querySelector("main h1, main h2");
+    return ((h && h.textContent) || document.title || "").replace(/\s+/g, " ").trim().slice(0, 120);
+  }
+  function abrir() {
+    jan.hidden = false; bot.setAttribute("aria-expanded", "true");
+    if (!msgs.children.length) {
+      add("ele", {{ _('Oi, {v1}! Sou o assistente do {v2}. Pergunte o que quiser sobre esta tela ou qualquer parte do sistema.', v1=u.primeiro_nome, v2=app_nome)|tojson }});
+      historico.forEach(function (m) { add(m.papel, m.texto); });
+      if (historico.length) g("aj-sug").hidden = true;
+    }
+    g("aj-texto").focus();
+  }
+  function fechar() { jan.hidden = true; bot.setAttribute("aria-expanded", "false"); bot.focus(); }
+  bot.addEventListener("click", function () { jan.hidden ? abrir() : fechar(); });
+  g("aj-fechar").addEventListener("click", fechar);
+  document.addEventListener("keydown", function (e) { if (e.key === "Escape" && !jan.hidden) fechar(); });
+  function enviar(texto) {
+    texto = (texto || "").trim(); if (!texto || ocupado) return;
+    ocupado = true; g("aj-sug").hidden = true; add("eu", texto);
+    var antes = historico.slice(-12);
+    historico.push({ papel: "eu", texto: texto }); guardar();
+    var d = add("ele", {{ _('pensando…')|tojson }}, "digitando");
+    fetch("/painel/ajuda/mensagem", { method: "POST", headers: { "Content-Type": "application/json", "X-CSRF": {{ csrf|tojson }} },
+      body: JSON.stringify({ texto: texto, historico: antes, caminho: location.pathname, titulo: tela() }) })
+      .then(function (r) { return r.json(); })
+      .then(function (j) {
+        d.className = "aj-m ele"; d.textContent = j.resposta || j.erro || "…";
+        if (j.resposta) { historico.push({ papel: "ele", texto: j.resposta }); guardar(); }
+        if (j.chamado) add("ele", {{ _('Chamado aberto: o time de suporte vai entrar em contato.')|tojson }}, "chamado");
+      })
+      .catch(function () { d.className = "aj-m ele"; d.textContent = {{ _('Sem conexão agora. Tente de novo em instantes.')|tojson }}; })
+      .then(function () { ocupado = false; msgs.scrollTop = 1e6; });
+  }
+  g("aj-form").addEventListener("submit", function (e) { e.preventDefault(); var t = g("aj-texto"); enviar(t.value); t.value = ""; });
+  g("aj-sug").addEventListener("click", function (e) { if (e.target.tagName === "BUTTON") enviar(e.target.textContent); });
+})();
+</script>

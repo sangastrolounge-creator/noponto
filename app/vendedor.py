@@ -60,7 +60,12 @@ e não marca ponto sozinho. O registro do programa no INPI está em andamento.
 - Escala da semana montada no painel e avisada à equipe; trocas de turno; tarefas do dia; mural.
 - Alertas de atraso, falta e ponto esquecido; aviso antes de entrar em hora extra.
 - Horas trabalhadas, extras, adicional noturno, banco de horas, faltas e DSR calculados sozinhos.
-- Fechamento do mês e folha de ponto pronta para imprimir e assinar; relatórios e planilhas.
+- Fechamento do mês e folha de ponto pronta para imprimir e assinar, que pode ser mandada ao \
+funcionário por e-mail ou WhatsApp; relatórios e planilhas.
+- Planilha para o contador com horas, extras, noturno, faltas e DSR, enviada direto para o e-mail do \
+escritório de contabilidade pelo botão "Enviar ao contador".
+- Cadastro da equipe de uma vez por planilha modelo (Excel ou CSV).
+- Planos sob medida (funcionários, unidades e valor) para empresas maiores: com o time.
 - Férias e ausências com pedido pelo app; ajuste de ponto com histórico.
 - App Android na Play Store; no iPhone funciona pelo navegador (app próprio em breve).
 - Atende pelo site {site}. Teste grátis de {dias_teste} dias, sem cartão para começar.
