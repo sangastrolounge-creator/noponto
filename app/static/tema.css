@@ -23,6 +23,7 @@
   --texto: #121a33;
   --suave: #5d6785;
   --borda: #e3e8f4;
+  --faixa-coluna: rgb(79 107 245 / .065);   /* colunas alternadas das tabelas */
   --campo-borda: #d6ddee;
   --campo-fundo: #fafbff;
 
@@ -56,6 +57,8 @@
     --degrade-suave: linear-gradient(135deg, #171d3d 0%, #1d1938 100%);
     --fundo: #0b0f1f; --cartao: #121831; --cartao-2: #161d3a; --vidro: rgb(18 24 49 / .72);
     --texto: #e8ecfb; --suave: #9aa5c7; --borda: #232c52; --campo-borda: #2e3966; --campo-fundo: #0f1530;
+  --faixa-coluna: rgb(46 134 193 / .26);
+    --faixa-coluna: rgb(46 134 193 / .26);
     --ok: #5ee0a8; --ok-fundo: #10302a; --erro: #ff8b9d; --erro-fundo: #3a1622;
     --alerta: #ffcf6e; --alerta-fundo: #3a2a10; --azul: #a9b8ff; --azul-fundo: #1c2350;
     --lateral: #0e1328; --lateral-texto: #9aa5c7; --lateral-ativa: #8ea2ff;
@@ -142,6 +145,12 @@ th { font-size: .74rem; letter-spacing: .06em; text-transform: uppercase; color:
   background: color-mix(in srgb, var(--cartao-2) 70%, transparent); }
 tbody tr { transition: background-color var(--rapido); }
 tbody tr:hover { background: color-mix(in srgb, var(--cor) 5%, transparent); }
+/* Colunas em faixas de cor alternadas: o olho segue cada coluna até o fim da tabela. */
+.rolagem > table > tbody > tr > td:nth-child(even),
+.rolagem > table > tfoot > tr > td:nth-child(even) { background: var(--faixa-coluna); }
+.rolagem > table > tbody > tr:hover > td { box-shadow: inset 0 0 0 999px color-mix(in srgb, var(--cor) 6%, transparent); }
+@media print { .rolagem > table > tbody > tr > td:nth-child(even), .rolagem > table > tfoot > tr > td:nth-child(even) {
+  background: rgb(0 0 0 / .045); -webkit-print-color-adjust: exact; print-color-adjust: exact; } }
 .etiqueta { border-radius: 999px; font-weight: 700; border: 1px solid transparent; padding-inline: .7em; }
 .etiqueta.ok { background: var(--ok-fundo); color: var(--ok); }
 .etiqueta.erro { background: var(--erro-fundo); color: var(--erro); }
