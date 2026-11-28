@@ -136,6 +136,22 @@ def ajuda(p):
             pag.wait_for_timeout(500)
             pag.screenshot(path=str(SAIDA / f"ajuda-aberta-{sufixo}.png"))
             ctx.close()
+    # empresa de testes: o Master cria, entra como suporte e vê a equipe, o fechamento e o dia
+    for tela, opc in TELAS.items():
+        ctx = nav.new_context(color_scheme="light", locale="pt-BR", storage_state=sessao, **opc)
+        pag = ctx.new_page()
+        pag.goto(BASE + "/master", wait_until="networkidle")
+        if tela == "pc":
+            pag.click("#empresa-teste form[action='/master/empresa-teste'] button")
+            pag.wait_for_load_state("networkidle")
+            pag.screenshot(path=str(SAIDA / "empresa-teste-master-pc.png"), full_page=False)
+        pag.click("#empresa-teste form[action$='/entrar'] button")
+        pag.wait_for_load_state("networkidle")
+        for nome, url in (("hoje", "/painel"), ("equipe", "/painel/equipe"), ("fechamento", "/painel/fechamento"),
+                          ("ponto", "/painel/ponto")):
+            pag.goto(BASE + url, wait_until="networkidle")
+            pag.screenshot(path=str(SAIDA / f"empresa-teste-{nome}-{tela}.png"), full_page=(tela == "pc"))
+        ctx.close()
     nav.close()
     c.execute("delete from config where chave = 'anthropic_api_key'")
     c.commit()

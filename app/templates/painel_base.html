@@ -161,6 +161,9 @@
   {% if e.lat is none and gps_liberado(e) and pode(u, 'dono') and aba != 'config' and aba != 'master' and aba != 'assinatura' %}
   <div class="alerta">{{ _('O local da empresa ainda não foi definido, então o ponto está sendo aceito de qualquer lugar.') }} <a href="/painel/config">{{ _('Definir o local') }}</a></div>
   {% endif %}
+  {% if aba != 'master' and e.id == empresa_teste_id() %}
+  <div class="alerta" role="note"><strong>{{ _('Empresa de testes.') }}</strong> {{ _('Os colaboradores e os dados são fictícios. Pode testar à vontade: tudo o que mudar volta ao formato original na madrugada.') }}</div>
+  {% endif %}
   {% if flash %}<div class="aviso {{ 'erro' if flash.tipo == 'erro' }}">{{ flash.texto }}</div>{% endif %}
   {% block conteudo %}{% endblock %}
 </main>
