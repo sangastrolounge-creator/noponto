@@ -354,6 +354,49 @@ def fechamento_csv(fid: int, u: Usuario = Depends(gestor_logado), db: Session = 
                              f'attachment; filename="fechamento-{f.inicio}-a-{f.fim}.csv"'})
 
 
+@rota.post("/painel/fechamento/{fid}/enviar-contador", dependencies=CSRF)
+def fechamento_enviar_contador(fid: int, request: Request, tarefas_bg: BackgroundTasks,
+                               u: Usuario = Depends(gestor_logado), db: Session = Depends(get_db)):
+    """Manda ao e-mail do contador a planilha do período fechado (faltas, DSR, extras...)."""
+    import re as _re
+    from . import email_envio
+    e = u.empresa
+    f = da_empresa(db, Fechamento, fid, u)
+    if not e.contador_email:
+        avisar(request, "Cadastre o e-mail do contador em Configurações → Contador.", "erro")
+        return ir("/painel/config#contador")
+    if not email_envio.configurado():
+        avisar(request, "O envio de e-mail ainda não está configurado na plataforma.", "erro")
+        return ir("/painel/fechamento")
+    resp = fechamento_csv(f.id, u, db)
+    nome = (_re.search(r'filename="([^"]+)"', resp.headers.get("content-disposition", ""))
+            or [None, f"fechamento-{f.inicio}-a-{f.fim}.csv"])[1]
+    linhas = sorted(f.linhas, key=lambda l: l.usuario.nome.lower())
+    faltas = sum(l.faltas for l in linhas)
+    dsr = sum(l.dsr_perdidos for l in linhas)
+    texto = "\n".join([
+        "Olá!",
+        f"Segue a planilha do ponto de {f.inicio:%d/%m/%Y} a {f.fim:%d/%m/%Y} da empresa {e.nome}, "
+        "para a folha de pagamento.",
+        f"Funcionários: {len(linhas)}",
+        f"Faltas no período: {faltas} dia(s)",
+        f"DSR descontado: {dsr} dia(s)",
+        "",
+        "A planilha traz, por funcionário: horas previstas e trabalhadas, horas extras (dia normal e "
+        "folga/feriado), noturnas, atrasos, faltas em dias e horas, atestados, DSR descontado, DSR sobre "
+        "horas extras e intervalo não concedido.",
+        "",
+        f"Enviado por {u.nome} pelo {email_envio.plataforma()['nome']}. Responda este e-mail para falar com a empresa."])
+    tarefas_bg.add_task(email_envio.enviar_anexo, e.contador_email,
+                        f"Ponto de {f.inicio:%d/%m/%Y} a {f.fim:%d/%m/%Y} — {e.nome}", texto,
+                        [(nome, resp.body, "text/csv")], u.email or "")
+    regras.registrar(db, e.id, u.nome, "planilha enviada ao contador",
+                     f"Planilha de {f.inicio:%d/%m/%Y} a {f.fim:%d/%m/%Y} enviada para {e.contador_email}.")
+    db.commit()
+    avisar(request, f"Planilha enviada para {e.contador_email}.")
+    return ir("/painel/fechamento")
+
+
 @rota.get("/painel/fechamento/resumo")
 def fechamento_resumo(request: Request, de: str = "", ate: str = "", setor: str = "",
                       u: Usuario = Depends(gestor_logado), db: Session = Depends(get_db)):

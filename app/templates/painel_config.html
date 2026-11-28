@@ -186,6 +186,14 @@
   <button class="botao" type="submit">{{ _('Salvar') }}</button>
 </form>
 
+<form method="post" action="/painel/config/contador-email" class="cartao" id="contador-email">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <h2>{{ _('E-mail do contador') }}</h2>
+  <p class="suave pequeno">{{ _('Para onde vai a planilha do ponto quando você clica em "Enviar ao contador" num período fechado, em Fechamento. Ela traz faltas, DSR descontado, horas extras, noturnas e atestados de cada funcionário.') }}</p>
+  <div class="campo" style="max-width:360px"><label for="contador-email-campo">{{ _('E-mail') }}</label><input type="email" id="contador-email-campo" name="email" maxlength="160" value="{{ e.contador_email }}" placeholder="{{ contador.email if contador else 'contabilidade@escritorio.com.br' }}"></div>
+  <button class="botao" type="submit">{{ _('Salvar') }}</button>
+</form>
+
 <form method="post" action="/painel/config/faturamento" class="cartao" id="faturamento">
   <input type="hidden" name="csrf" value="{{ csrf }}">
   <h2>{{ _('Faturamento e CMO') }}</h2>

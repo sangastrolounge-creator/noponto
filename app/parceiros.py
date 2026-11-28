@@ -341,6 +341,23 @@ def contador_empresa(request: Request, codigo: str = Form(""), acesso: str = For
     return ir("/painel/config#contador")
 
 
+@rota.post("/painel/config/contador-email", dependencies=CSRF)
+def contador_email(request: Request, email: str = Form(""), u: Usuario = Depends(gestor_logado),
+                   db: Session = Depends(get_db)):
+    from .core import email_valido
+    e = u.empresa
+    email = email.strip().lower()[:160]
+    if email and not email_valido(email):
+        avisar(request, "E-mail do contador inválido.", "erro")
+        return ir("/painel/config#contador")
+    e.contador_email = email
+    regras.registrar(db, e.id, u.nome, "contador",
+                     f"E-mail do contador: {email}." if email else "E-mail do contador removido.")
+    db.commit()
+    avisar(request, "E-mail do contador salvo." if email else "E-mail do contador removido.")
+    return ir("/painel/config#contador")
+
+
 def contador_da_empresa(db: Session, e: Empresa) -> Parceiro | None:
     return db.get(Parceiro, e.parceiro_id) if e.parceiro_id else None
 

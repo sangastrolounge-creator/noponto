@@ -62,6 +62,48 @@ def _mandar(para: str, assunto: str, texto: str) -> None:
             s.send_message(msg)
 
 
+def _mandar_anexo(para: str, assunto: str, texto: str, anexos: list[tuple[str, bytes, str]],
+                  responder_para: str = "") -> None:
+    """Como _mandar, com arquivos anexados (nome, conteúdo, tipo). Os testes trocam esta função."""
+    d = dados()
+    porta = int(d["smtp_port"] or 465)
+    msg = EmailMessage()
+    remetente = d["smtp_remetente"] or d["smtp_user"]
+    msg["From"] = formataddr((plataforma()["nome"], remetente))
+    msg["To"] = para
+    if responder_para:
+        msg["Reply-To"] = responder_para
+    msg["Subject"] = assunto
+    msg["Message-ID"] = make_msgid(domain=remetente.split("@")[-1])
+    msg.set_content(texto)
+    for nome, conteudo, tipo in anexos:
+        principal, _, sub = tipo.partition("/")
+        msg.add_attachment(conteudo, maintype=principal, subtype=sub or "octet-stream", filename=nome)
+    contexto = ssl.create_default_context()
+    if porta == 465:
+        with smtplib.SMTP_SSL(d["smtp_host"], porta, context=contexto, timeout=30) as s:
+            s.login(d["smtp_user"], d["smtp_senha"])
+            s.send_message(msg)
+    else:
+        with smtplib.SMTP(d["smtp_host"], porta, timeout=30) as s:
+            s.starttls(context=contexto)
+            s.login(d["smtp_user"], d["smtp_senha"])
+            s.send_message(msg)
+
+
+def enviar_anexo(para: str, assunto: str, texto: str, anexos: list[tuple[str, bytes, str]],
+                 responder_para: str = "") -> bool:
+    if not configurado():
+        log.warning("E-mail não enviado (SMTP não configurado): %s", assunto)
+        return False
+    try:
+        _mandar_anexo(para, assunto, texto, anexos, responder_para)
+        return True
+    except Exception as ex:
+        log.warning("Falha ao enviar e-mail com anexo (%s): %s", type(ex).__name__, ex)
+        return False
+
+
 def enviar(para: str, assunto: str, texto: str) -> bool:
     """Para usar em segundo plano: registra a falha no log em vez de derrubar a tela."""
     if not configurado():
