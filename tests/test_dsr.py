@@ -145,7 +145,7 @@ def main():
                    "÷ dias úteis × folgas da escala e feriados"):
         assert trecho in resumo, trecho
     folha = g.get(f"/painel/folha?func={ids['Ana']}&de={SEG}&ate={FIM}").text
-    assert "DSR descontado (semana com falta)" in folha and "DSR sobre horas extras" in folha
+    assert "DSR descontado:" in folha and "DSR sobre horas extras" in folha
 
     # ---- banco de horas: sem reflexo das extras; o desconto por falta continua
     config(g, tg, controle="banco")
