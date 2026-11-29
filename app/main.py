@@ -1418,6 +1418,19 @@ async def app_ponto(request: Request, tarefas_bg: BackgroundTasks,
             return i18n.resposta_erro({"erro": "Não consegui ler a foto. Tire outra e tente de novo."}, 400)
     if not dentro_do_limite(f"ponto:{u.id}", 12, 600):
         return i18n.resposta_erro({"erro": "Muitas tentativas. Aguarde alguns minutos."}, 429)
+    quando = None
+    if d.get("offline") and not d.get("codigo"):
+        # Marcação feita sem internet: vale a hora em que foi feita, corrigida pelo relógio do celular
+        # (a diferença entre o relógio dele e o do servidor no envio).
+        try:
+            o = d["offline"]
+            atraso_ms = int(o["agora_ms"]) - int(o["quando_ms"])
+        except Exception:
+            return i18n.resposta_erro({"erro": "Ponto guardado sem internet com dados inválidos."}, 400)
+        if atraso_ms < 0 or atraso_ms > regras.OFFLINE_MAX_H * 3600 * 1000:
+            return i18n.resposta_erro({"erro": "Ponto guardado sem internet há mais de 3 dias: peça ao gestor "
+                                               "para lançar em Ajuste de ponto."}, 400)
+        quando = banco.agora() - timedelta(milliseconds=atraso_ms)
     if d.get("codigo"):
         totem = regras.totem_do_codigo(db, u.empresa, str(d["codigo"]))
         if not totem:
@@ -1427,7 +1440,7 @@ async def app_ponto(request: Request, tarefas_bg: BackgroundTasks,
         b, alertas = regras.bater(db, u, lat, lng, prec, totem=totem,
                                   aparelho=request.cookies.get(COOKIE_APARELHO, ""),
                                   ua=request.headers.get("user-agent", ""), foto=foto,
-                                  motivo=str(d.get("motivo") or ""))
+                                  motivo=str(d.get("motivo") or ""), quando=quando)
     except regras.ErroPonto as ex:
         tarefas_bg.add_task(push.avisar_alertas, [a.id for a in ex.alertas])
         return i18n.resposta_erro({"erro": str(ex), "codigo": ex.codigo}, 400)
@@ -1441,6 +1454,8 @@ async def app_ponto(request: Request, tarefas_bg: BackgroundTasks,
     tarefas_bg.add_task(push.avisar_alertas, [a.id for a in alertas])
     hora = regras.para_local(u.empresa, b.momento).strftime("%H:%M")
     msg = f"{'Entrada' if b.tipo == 'entrada' else 'Saída'} registrada às {hora}."
+    if quando:
+        msg = f"{'Entrada' if b.tipo == 'entrada' else 'Saída'} das {hora} (guardada sem internet) registrada."
     if b.tipo == "entrada" and b.atraso_min > u.empresa.tolerancia_min:
         msg += f" Atraso de {b.atraso_min} min."
     if b.tipo == "entrada" and not b.conferida:
