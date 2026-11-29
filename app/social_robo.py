@@ -76,9 +76,38 @@ def envia() -> bool:
     return bool(token())
 
 
+_pagina: dict = {}
+
+
+def token_pagina() -> str:
+    """Token da página, que é o que a Meta aceita para mandar mensagens. META_PAGE_TOKEN pode ser o token de um
+    usuário do sistema: nesse caso pergunta à Meta o token da página (a de META_PAGE_ID, ou a primeira) e guarda
+    por 1 hora. Se já for o token da página (ou do Instagram), usa como está."""
+    tk = token()
+    if not tk or tk.startswith("IG"):
+        return tk
+    agora = time.time()
+    if _pagina.get("de") == tk and _pagina.get("ate", 0) > agora:
+        return _pagina["token"]
+    achado = tk
+    try:
+        r = httpx.get("https://graph.facebook.com/v21.0/me/accounts", timeout=10,
+                      params={"fields": "id,access_token", "access_token": tk})
+        paginas = (r.json() or {}).get("data") or [] if r.status_code == 200 else []
+        quero = os.environ.get("META_PAGE_ID", "").strip()
+        pg = next((p for p in paginas if str(p.get("id")) == quero), None) if quero else None
+        pg = pg or (paginas[0] if paginas else None)
+        if pg and pg.get("access_token"):
+            achado = str(pg["access_token"])
+    except (httpx.HTTPError, ValueError) as e:
+        log.warning("Robô do direct: não deu para buscar o token da página: %s", e)
+    _pagina.update(de=tk, token=achado, ate=agora + 3600)
+    return achado
+
+
 def enviar(para: str, texto: str) -> tuple[str, str]:
     """Manda o texto no direct/Messenger. Devolve (id da mensagem, erro)."""
-    tk = token()
+    tk = token_pagina()
     if not tk:
         return "", "sem token"
     base = "https://graph.instagram.com/v21.0" if tk.startswith("IG") else "https://graph.facebook.com/v21.0"
@@ -89,6 +118,7 @@ def enviar(para: str, texto: str) -> tuple[str, str]:
                        json={"recipient": {"id": para}, "message": {"text": texto}, "messaging_type": "RESPONSE"})
         if r.status_code == 200:
             return str(r.json().get("message_id", "")), ""
+        log.warning("Robô do direct: a Meta recusou o envio (HTTP %s): %s", r.status_code, r.text[:300])
         return "", f"HTTP {r.status_code}: {r.text[:200]}"
     except (httpx.HTTPError, ValueError) as e:
         return "", str(e)

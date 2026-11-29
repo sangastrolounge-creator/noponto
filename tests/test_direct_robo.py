@@ -51,12 +51,28 @@ class _Resp:
         return {"message_id": f"mid.robo{self._n}"}
 
 
+tokens_usados = []
+
+
 def falso_post(url, params=None, json=None, timeout=None):
     enviados.append((url, json))
+    tokens_usados.append((params or {}).get("access_token"))
     return _Resp(len(enviados))
 
 
-social_robo.httpx = types.SimpleNamespace(post=falso_post, HTTPError=Exception)
+class _Contas:
+    status_code = 200
+
+    def json(self):
+        return {"data": [{"id": "999", "access_token": "OUTRA"}, {"id": "1459698573895589", "access_token": "TOKEN-DA-PAGINA"}]}
+
+
+def falso_get(url, params=None, timeout=None):
+    assert url.endswith("/me/accounts") and params["access_token"] == "EAA-token-de-teste"
+    return _Contas()
+
+
+social_robo.httpx = types.SimpleNamespace(post=falso_post, get=falso_get, HTTPError=Exception)
 instagram.perfil = lambda igsid: {"username": "padaria.sol", "name": "Padaria Sol"}
 instagram.perfil_messenger = lambda psid: {"username": "", "name": "Carlos Lima"}
 
@@ -108,7 +124,8 @@ def main():
     postar(meta, aviso("instagram", IG, "7001", "Como funciona o ponto eletrônico?", "i1"))
     assert enviados == [] and pedidos == []
 
-    os.environ["META_PAGE_TOKEN"] = "EAA-token-de-teste"
+    os.environ["META_PAGE_TOKEN"] = "EAA-token-de-teste"     # token do usuário do sistema
+    os.environ["META_PAGE_ID"] = "1459698573895589"
     m.post("/master/rastreamento/direct-robo", data={"csrf": csrf(m, "/master/rastreamento"), "ligar": "1"})
     assert "Desligar o robô do Instagram e do Messenger" in m.get("/master/rastreamento").text
 
@@ -118,6 +135,7 @@ def main():
     assert len(enviados) == 1
     url, corpo = enviados[0]
     assert url.endswith("/me/messages") and corpo["recipient"] == {"id": "7001"}
+    assert tokens_usados == ["TOKEN-DA-PAGINA"]   # envia com o token da página, não com o do usuário do sistema
     texto = corpo["message"]["text"]
     assert "utm_source=instagram" in texto and "[TESTE]" not in texto and "#dados" not in texto
     assert "direct do Instagram" in pedidos[-1]["system"] and "WHATSAPP oficial" not in pedidos[-1]["system"]
