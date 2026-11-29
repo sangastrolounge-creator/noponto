@@ -124,6 +124,16 @@ def _audio(m: dict) -> dict:
     return {"audio": True, "midia": str((m.get("audio") or {}).get("id", ""))[:80]}
 
 
+def _local(m: dict) -> dict:
+    """Localização mandada pelo WhatsApp (para o ponto) e a hora da mensagem."""
+    if m.get("type") != "location":
+        return {"ts": str(m.get("timestamp", ""))}
+    lo = m.get("location") or {}
+    return {"ts": str(m.get("timestamp", "")),
+            "local": {"lat": lo.get("latitude"), "lng": lo.get("longitude"),
+                      "nome": str(lo.get("name") or "")[:120], "endereco": str(lo.get("address") or "")[:200]}}
+
+
 def ler_aviso(dados: dict) -> dict:
     """Separa o aviso da Meta em: recebidas, enviadas pelo celular (eco) e mudanças de status."""
     out = {"recebidas": [], "ecos": [], "status": []}
@@ -140,7 +150,7 @@ def ler_aviso(dados: dict) -> dict:
                 de = str(m.get("from", ""))
                 if de:
                     out["recebidas"].append({"wa": de, "nome": str(nomes.get(de, ""))[:80], "mid": str(m.get("id", "")),
-                                             "texto": _texto(m), **_audio(m)})
+                                             "texto": _texto(m), **_audio(m), **_local(m)})
             for m in v.get("message_echoes") or []:
                 para = str(m.get("to", ""))
                 if para:
@@ -180,6 +190,14 @@ def processar(eventos: dict) -> None:
             if m["mid"] and db.scalar(select(WhatsMensagem.id).where(WhatsMensagem.mid == m["mid"])):
                 continue   # reenvio da Meta, ou eco de uma resposta dada pelo próprio CRM
             entrada = "nome" in m
+            if entrada:
+                from . import ponto_whatsapp
+                try:
+                    if ponto_whatsapp.tratar(db, m):   # funcionário batendo o ponto: não vira lead
+                        continue
+                except Exception as ex:
+                    db.rollback()
+                    log.warning("Ponto pelo WhatsApp falhou: %s", ex)
             # o que a equipe manda pelo celular só entra se a pessoa já for lead (fornecedor, amigo etc. ficam fora)
             ld, _ = _lead_do_numero(db, m["wa"], m.get("nome", ""), criar=entrada)
             if ld is None:

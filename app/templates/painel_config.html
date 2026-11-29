@@ -47,6 +47,8 @@
           <span>{{ _('Exigir foto ao bater o ponto') }}{% if not foto_liberada(e) %} <span class="etiqueta">{{ _('Fora do seu plano') }}</span>{% endif %}<br><span class="ajuda">{{ _('O funcionário tira uma selfie na hora. Você vê a foto ao lado da batida. Avise a equipe antes de ligar: a foto é um dado pessoal.') }}</span></span></label>
         <label class="marcar campo"><input type="checkbox" name="aparelho_unico" value="1" {{ 'checked' if e.aparelho_unico }}>
           <span>{{ _('Um aparelho por funcionário') }}<br><span class="ajuda">{{ _('O primeiro celular em que ele bater o ponto fica autorizado. Em outro aparelho, ou no celular de um colega, o ponto é bloqueado e você decide se libera.') }}</span></span></label>
+        {% if e.pais != 'US' %}<label class="marcar campo" id="ponto-whatsapp"><input type="checkbox" name="ponto_whatsapp" value="1" {{ 'checked' if e.ponto_whatsapp }}>
+          <span>{{ _('Ponto pelo WhatsApp') }}<br><span class="ajuda">{{ _('O funcionário manda "ponto" para o WhatsApp {v1} pelo celular cadastrado e envia a localização atual; a entrada ou saída é conferida como no app. Não vale quando a foto ou o rosto são exigidos.', v1=whatsapp_ponto_numero()) }}</span></span></label>{% endif %}
       </div>
       <div>
         <div class="campo"><label for="ajuste_dias">{{ _('Pedido de ajuste: até quantos dias atrás') }}</label><input id="ajuste_dias" type="number" name="ajuste_dias" value="{{ e.ajuste_dias }}" min="0" max="60" required>

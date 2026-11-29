@@ -367,7 +367,7 @@ OFFLINE_MAX_H = 72   # ponto guardado sem internet vale até 3 dias depois
 def bater(db: Session, u: Usuario, lat: float | None, lng: float | None,
           precisao: float | None, aparelho: str = "", ua: str = "", foto: bytes | None = None,
           totem: Totem | None = None, no_totem: bool = False, motivo: str = "",
-          quando: datetime | None = None) -> tuple[Batida, list[Alerta]]:
+          quando: datetime | None = None, whatsapp: bool = False) -> tuple[Batida, list[Alerta]]:
     """Registra entrada ou saída (o que vier a seguir). Pelo celular confere o aparelho, a foto
     e a distância até um local da empresa; com o código do totem a presença já está provada;
     no próprio totem (no_totem, por PIN) não há aparelho nem foto para conferir."""
@@ -382,14 +382,15 @@ def bater(db: Session, u: Usuario, lat: float | None, lng: float | None,
     if u.ponto_desde and agora_l.date() < u.ponto_desde:
         raise ErroPonto(f"Seu registro de ponto começa em {u.ponto_desde:%d/%m/%Y}. "
                         "Até lá você pode conhecer o app, mas o ponto ainda não é registrado.")
-    alertas: list[Alerta] = [] if no_totem else conferir_aparelho(db, u, aparelho, ua)
+    # pelo WhatsApp o número (conferido pela Meta) faz o papel do aparelho autorizado
+    alertas: list[Alerta] = [] if no_totem or whatsapp else conferir_aparelho(db, u, aparelho, ua)
     from .core import exige_foto, foto_liberada, gps_liberado
     if not foto_liberada(e):
         foto = None   # o plano não inclui foto: nada é guardado
     if not gps_liberado(e) and not totem:
         # o plano não inclui o ponto pelo celular com GPS: só pelo totem (PIN ou código)
         raise ErroPonto("Na sua empresa o ponto é batido no totem (o tablet da empresa): use o seu PIN nele ou digite aqui o código que aparece na tela.")
-    if exige_foto(e) and not foto and not no_totem:
+    if exige_foto(e) and not foto and not no_totem:   # (o WhatsApp nem chega aqui com foto exigida)
         raise ErroPonto("A foto é obrigatória para bater o ponto. Permita o uso da câmera e tente de novo.")
     aberta = ponto_aberto(db, u)
     if aberta:
@@ -441,7 +442,7 @@ def bater(db: Session, u: Usuario, lat: float | None, lng: float | None,
         raise ErroPonto("Seu ponto já foi registrado há instantes.")
     b = Batida(empresa_id=e.id, usuario_id=u.id, momento=agora_u, lat=lat, lng=lng,
                precisao_m=round(precisao) if precisao is not None else None,
-               distancia_m=dist, dentro=dentro, local_nome=local_nome, origem=origem,
+               distancia_m=dist, dentro=dentro, local_nome=local_nome, origem="whatsapp" if whatsapp else origem,
                motivo_fora=(motivo or "").strip()[:200] if dentro is False else "",
                obs=f"totem {totem.nome}"[:200] if totem else
                (f"marcada sem internet; recebida às {para_local(e, banco.agora()):%d/%m %H:%M}" if quando else ""))
