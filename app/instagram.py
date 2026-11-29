@@ -91,7 +91,7 @@ def mensagens(dados: dict) -> list[dict]:
     canal = "instagram" if dados.get("object") == "instagram" else "messenger"
     for ent in dados.get("entry") or []:
         conta = str(ent.get("id", ""))
-        log.info("Webhook %s: %s", canal, ", ".join(f"{k}={len(v) if isinstance(v, list) else 1}"
+        log.warning("Webhook %s: %s", canal, ", ".join(f"{k}={len(v) if isinstance(v, list) else 1}"
                                                      for k, v in ent.items() if k not in ("id", "time")) or "vazio")
         # "standby": a conversa está com outro app (a caixa de entrada da Meta, depois de uma automação dela)
         eventos = [(ev, False) for ev in ent.get("messaging") or []] + [(ev, True) for ev in ent.get("standby") or []]
