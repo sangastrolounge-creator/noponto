@@ -112,6 +112,9 @@ def perfil(igsid: str) -> dict:
     """@ e nome público de quem escreveu (precisa do META_IG_TOKEN). Em erro, devolve {}."""
     token = os.environ.get("META_IG_TOKEN", "").strip()
     if not token:
+        from . import social_robo
+        token = social_robo.token_pagina()   # o token da página também lê o perfil de quem escreveu no direct
+    if not token:
         return {}
     base = "https://graph.instagram.com/v21.0" if token.startswith("IG") else "https://graph.facebook.com/v21.0"
     try:
@@ -127,8 +130,9 @@ def perfil(igsid: str) -> dict:
 
 def perfil_messenger(psid: str) -> dict:
     """Nome de quem escreveu no Messenger (precisa do META_PAGE_TOKEN). Em erro, devolve {}."""
-    token = os.environ.get("META_PAGE_TOKEN", "").strip()
-    if not token:
+    from . import social_robo
+    token = social_robo.token_pagina()
+    if not token or token.startswith("IG"):
         return {}
     try:
         r = httpx.get(f"https://graph.facebook.com/v21.0/{psid}", params={"fields": "name", "access_token": token},
