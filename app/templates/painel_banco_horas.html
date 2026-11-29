@@ -1,0 +1,77 @@
+{% extends "painel_base.html" %}
+{% from "_setor_filtro.html" import filtro_setor %}
+{% block conteudo %}
+<div class="cabecalho">
+  <div><h1>{{ _('Banco de horas') }}</h1>
+    <p class="suave" style="margin:0">{{ _('Saldo de cada funcionário, a evolução a cada fechamento e as horas perto de vencer.') }}</p></div>
+  {% if d %}
+  <form method="get" action="/painel/fechamento/banco-horas" class="semana-nav nao-imprime">
+    {% if setores %}{{ filtro_setor(setores, setor) }}<button class="botao claro" type="submit">{{ _('Ver') }}</button>{% endif %}
+    <button class="botao claro" type="button" onclick="window.print()">{{ _('Imprimir (PDF)') }}</button>
+    <a class="botao claro" href="/painel/fechamento/banco-horas.xlsx{{ '?setor=' ~ setor if setor }}">{{ _('Baixar Excel') }}</a>
+  </form>
+  {% endif %}
+</div>
+
+{% if not d %}
+<div class="cartao">
+  <p>{{ _('Sua empresa usa o controle por hora extra: o saldo zera a cada fechamento e não existe banco de horas.') }}</p>
+  {% if u.dono %}<p><a class="botao claro" href="/painel/config">{{ _('Mudar em Configurações') }}</a></p>{% endif %}
+</div>
+{% else %}
+{% set t = d.tot %}
+<div class="grade">
+  <div class="numero"><div class="rotulo">{{ _('Horas a compensar') }}</div><div class="valor">{{ fmt_saldo(t.positivo) }}</div><div class="nota">{{ _('saldo positivo da equipe (folgas a dar)') }}</div></div>
+  <div class="numero"><div class="rotulo">{{ _('Horas devidas') }}</div><div class="valor">{{ fmt_saldo(t.negativo) }}</div><div class="nota">{{ _('saldo negativo da equipe (horas a trabalhar)') }}</div></div>
+  <div class="numero {{ 'atencao' if t.breve }}"><div class="rotulo">{{ _('Vence em até 30 dias') }}</div><div class="valor">{{ fmt_saldo(t.breve) }}</div><div class="nota">{{ _('compense com folga antes do prazo') }}</div></div>
+  <div class="numero {{ 'ruim' if t.vencido }}"><div class="rotulo">{{ _('Vencido') }}</div><div class="valor">{{ fmt_saldo(t.vencido) }}</div><div class="nota">{{ _('passou do prazo: pagar como hora extra') }}</div></div>
+</div>
+
+{% if t.vencido %}
+<div class="alerta">{{ _('Há {v1} no banco que passaram do prazo de compensação. Pela CLT (art. 59), essas horas têm que ser pagas como hora extra. Depois de pagar, lance o ajuste negativo em Fechamento (“horas pagas na folha”) para tirar do banco.', v1=fmt_saldo(t.vencido)) }}</div>
+{% endif %}
+
+<div class="cartao">
+  <h2>{{ _('Por funcionário') }}</h2>
+  {% if d.linhas %}
+  <div class="rolagem"><table>
+    <thead><tr><th>{{ _('Funcionário') }}</th>
+      {% for f in d.colunas %}<th class="num">{{ f.fim|fdata('%d/%m') }}</th>{% endfor %}
+      <th class="num">{{ _('Hoje') }}</th><th class="num">{{ _('Vence em 30 dias') }}</th><th class="num">{{ _('Vencido') }}</th><th>{{ _('Próximo vencimento') }}</th></tr></thead>
+    <tbody>
+    {% for li in d.linhas %}
+      <tr>
+        <td><a href="#p{{ li.u.id }}">{{ li.u.nome }}</a>{% if not li.u.ativo %} <span class="etiqueta">{{ _('Inativo') }}</span>{% endif %}{% if li.u.cargo %}<br><span class="suave pequeno">{{ li.u.cargo }}</span>{% endif %}</td>
+        {% for c in li.colunas %}<td class="num">{{ fmt_saldo(c) if c is not none else '—' }}</td>{% endfor %}
+        <td class="num"><strong class="{{ 'saldo-neg' if li.saldo < 0 else 'saldo-pos' if li.saldo > 0 }}">{{ fmt_saldo(li.saldo) }}</strong></td>
+        <td class="num">{{ fmt_saldo(li.breve) if li.breve else '—' }}</td>
+        <td class="num">{% if li.vencido %}<strong class="saldo-neg">{{ fmt_saldo(li.vencido) }}</strong>{% else %}—{% endif %}</td>
+        <td>{{ li.proximo|fdata('%d/%m/%Y') if li.proximo else '—' }}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+  <p class="ajuda">{{ _('As colunas com data mostram o saldo no fim de cada fechamento; “Hoje” inclui o período em aberto ({v1} a {v2}), que ainda pode mudar. Prazo de compensação: {v3}. O débito (atrasos, saídas antes e ajustes negativos) gasta primeiro as horas mais antigas.', v1=d.aberto_ini|fdata('%d/%m'), v2=d.aberto_fim|fdata('%d/%m'), v3=(_('no mesmo mês') if e.banco_meses == 1 else _('{v1} meses', v1=e.banco_meses))) }}{% if u.dono %} <a href="/painel/config" class="nao-imprime">{{ _('Mudar o prazo') }}</a>{% endif %}</p>
+  {% else %}
+  <p class="suave">{{ _('Ainda não há horas no banco.') }}</p>
+  {% endif %}
+</div>
+
+{% for li in d.linhas %}
+<details class="cartao" id="p{{ li.u.id }}">
+  <summary><strong>{{ li.u.nome }}</strong> · {{ _('saldo {v1}', v1=fmt_saldo(li.saldo)) }}</summary>
+  <div class="rolagem"><table>
+    <thead><tr><th>{{ _('Período') }}</th><th class="num">{{ _('Horas a mais') }}</th><th class="num">{{ _('Atrasos e saídas antes') }}</th><th class="num">{{ _('Ajustes') }}</th><th class="num">{{ _('Saldo anterior') }}</th><th class="num">{{ _('Saldo no fim') }}</th></tr></thead>
+    <tbody>
+    {% for p in li.periodos|reverse %}
+      <tr><td>{{ _('{v1} a {v2}', v1=p.inicio|fdata('%d/%m/%Y'), v2=p.fim|fdata('%d/%m/%Y')) }}{% if p.aberto %} <span class="etiqueta azul">{{ _('Em aberto') }}</span>{% endif %}</td>
+        <td class="num">{{ fmt_saldo(p.extras) }}</td><td class="num">{{ fmt_saldo(-p.atrasos) if p.atrasos else '—' }}</td>
+        <td class="num">{{ fmt_saldo(p.ajustes) if p.ajustes else '—' }}</td><td class="num">{{ fmt_saldo(p.saldo_anterior) }}</td>
+        <td class="num"><strong>{{ fmt_saldo(p.saldo) }}</strong></td></tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+</details>
+{% endfor %}
+{% endif %}
+{% endblock %}

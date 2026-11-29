@@ -26,7 +26,7 @@ from . import db as banco
 from . import crescimento, entrada, parceiros, rep
 from . import setores as setores_mod
 from .paises import alterdata  # noqa: E402
-from . import (ajuda, convite_whatsapp, social_robo, apuracao, empresa_teste, ponto_whatsapp, relogio_afd, asaas, caixa, instagram, whatsapp, cobranca, conta, crm, rastreio, desligamento, lojas, vendedor, facial, logo_empresa, fase2, fase3, i18n, master, pagamento, push, regras,
+from . import (ajuda, banco_horas, convite_whatsapp, social_robo, apuracao, empresa_teste, ponto_whatsapp, relogio_afd, asaas, caixa, instagram, whatsapp, cobranca, conta, crm, rastreio, desligamento, lojas, vendedor, facial, logo_empresa, fase2, fase3, i18n, master, pagamento, push, regras,
                vendas, avisos_master, custos, email_envio, extra, ficha, gerentes, menu, mural,
                ponto_problemas, trocas, disponibilidade, avaliacao, relatorios, legal, salario_minimo, escala_justa, menores, conformidade, triagem, confirmacao, importar, perguntas, cerca, ferias, apropriacao, calendario, dashboard, faturamento, paises, fotos_equipe)
 from .core import (APP_NOME, AQUI, CADASTRO_ABERTO, COOKIE_SECURE, HORA_RE,
@@ -110,6 +110,7 @@ app.add_middleware(SessionMiddleware, secret_key=SECRET_KEY,
                    session_cookie="turno_sessao", same_site="lax",
                    https_only=COOKIE_SECURE, max_age=60 * 60 * 24 * 90)
 app.mount("/static", StaticFiles(directory=AQUI / "static"), name="static")
+app.include_router(banco_horas.rota)   # /painel/fechamento/banco-horas (antes das rotas do fechamento)
 app.include_router(fase2.rota)
 app.include_router(fase3.rota)
 app.include_router(master.rota)
@@ -1278,7 +1279,7 @@ def config_salvar(request: Request, nome: str = Form(""), endereco: str = Form("
                   tolerancia_min: str = Form("10"), fuso: str = Form("America/Sao_Paulo"),
                   bloquear_fora: str = Form(""), ponto_na_lotacao: str = Form(""), exigir_foto: str = Form(""),
                   aparelho_unico: str = Form(""), ponto_whatsapp: str = Form(""), ajuste_dias: str = Form("7"),
-                  fotos_dias: str = Form("45"), controle: str = Form("banco"),
+                  fotos_dias: str = Form("45"), controle: str = Form("banco"), banco_meses: str = Form(""),
                   intervalo_padrao_min: str = Form("60"), intervalo_auto: str = Form(""),
                   tolerancia_dia_min: str = Form("10"), pct_extra_normal: str = Form("50"),
                   pct_extra_especial: str = Form("100"), pct_noturno: str = Form("20"),
@@ -1356,6 +1357,8 @@ def config_salvar(request: Request, nome: str = Form(""), endereco: str = Form("
     e.ajuste_dias, e.fotos_dias = int(aj), int(fd)
     if not eua:
         e.controle = controle if controle in ("banco", "extra") else "banco"
+        if banco_meses in ("1", "6", "12"):
+            e.banco_meses = int(banco_meses)
         e.intervalo_padrao_min, e.tolerancia_dia_min = int(ip_), int(td)
         e.intervalo_auto = bool(intervalo_auto)
         e.pct_extra_normal, e.pct_extra_especial, e.pct_noturno = int(pn), int(pe), int(pnot)

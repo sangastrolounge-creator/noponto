@@ -65,6 +65,11 @@
         <div class="campo"><label for="controle">{{ _('O que fazer com as horas a mais e a menos') }}</label><select id="controle" name="controle">
           <option value="banco" {{ 'selected' if e.controle == 'banco' }}>{{ _('Banco de horas (o saldo passa de um período para o outro)') }}</option>
           <option value="extra" {{ 'selected' if e.controle == 'extra' }}>{{ _('Hora extra (o saldo zera a cada fechamento)') }}</option></select></div>
+        <div class="campo"><label for="banco_meses">{{ _('Prazo para compensar o banco de horas') }}</label><select id="banco_meses" name="banco_meses">
+          <option value="6" {{ 'selected' if e.banco_meses == 6 }}>{{ _('6 meses (acordo individual por escrito)') }}</option>
+          <option value="12" {{ 'selected' if e.banco_meses == 12 }}>{{ _('12 meses (acordo ou convenção coletiva)') }}</option>
+          <option value="1" {{ 'selected' if e.banco_meses == 1 }}>{{ _('No mesmo mês (acordo individual ou tácito)') }}</option></select>
+          <div class="ajuda">{{ _('CLT, art. 59. A hora que não for compensada no prazo tem que ser paga como extra. O relatório do banco de horas avisa o que está perto de vencer.') }}</div></div>
         <div class="campo"><label for="tolerancia_dia_min">{{ _('Tolerância por dia (minutos)') }}</label><input id="tolerancia_dia_min" type="number" name="tolerancia_dia_min" value="{{ e.tolerancia_dia_min }}" min="0" max="60" required>
           <div class="ajuda">{{ _('Diferença de até esse tanto no dia não vira extra nem atraso. A CLT fala em 10 minutos.') }}</div></div>
         <div class="linha-form" style="grid-template-columns:1fr 1fr">
