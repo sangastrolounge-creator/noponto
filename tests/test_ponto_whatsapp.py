@@ -74,6 +74,11 @@ def batidas(uid):
                                                                  .order_by(Batida.id))]
 
 
+perguntas = []
+whatsapp.httpx.get = lambda url, **kw: (perguntas.append((url, kw["params"])) or types.SimpleNamespace(
+    content=b"1", json=lambda: {"display_phone_number": "+55 98 98515-1050", "id": "1234567890"}))
+
+
 def main():
     assert ponto_whatsapp.pede_ponto("Ponto") and ponto_whatsapp.pede_ponto("bater o ponto")
     assert ponto_whatsapp.pede_ponto("Saída") and not ponto_whatsapp.pede_ponto("quero saber o preço do ponto")
@@ -147,12 +152,12 @@ def main():
 
     # botão no app: abre o WhatsApp da plataforma com "ponto" escrito (só com o recurso ligado)
     from app import ponto_whatsapp as pw
-    from app.core import plataforma_mudou
-    from app.db import Plataforma
-    with SessionLocal() as db:
-        db.get(Plataforma, 1).whatsapp = "(98) 98515-1050"
-        db.commit()
-    plataforma_mudou()
+    # o número vem da Meta (a linha da Cloud API), não do WhatsApp de suporte do site
+    whatsapp._linha.clear()
+    perguntas.clear()
+    assert whatsapp.numero_da_linha() == "5598985151050" and whatsapp.numero_da_linha() == "5598985151050"
+    assert perguntas == [("https://graph.facebook.com/v21.0/1234567890", {"fields": "display_phone_number"})]
+    assert "(98) 98515-1050" in g.get("/painel/config").text
     with SessionLocal() as db:
         u = db.get(Usuario, aid)
         u.empresa  # carrega

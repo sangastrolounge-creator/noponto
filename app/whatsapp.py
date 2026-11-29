@@ -22,6 +22,7 @@ import json
 import logging
 import os
 import re
+import time
 from datetime import timedelta
 
 import httpx
@@ -254,6 +255,27 @@ def enviar_api(para: str, corpo: dict) -> tuple[str, str]:
     except (httpx.HTTPError, ValueError) as e:
         log.warning("WhatsApp: erro no envio: %s", e)
         return "", "Sem conexão com o WhatsApp. Tente de novo."
+
+
+_linha: dict = {}
+
+
+def numero_da_linha() -> str:
+    """Número do WhatsApp ligado à Cloud API (o que recebe as mensagens), perguntado à Meta e guardado por
+    1 dia. Pode ser diferente do WhatsApp de suporte do site. Só números, com o 55: 5598985151050."""
+    agora = time.time()
+    if _linha.get("ate", 0) > agora:
+        return _linha.get("numero", "")
+    numero = re.sub(r"\D", "", _env("WA_NUMERO"))
+    if not numero and envia():
+        try:
+            r = httpx.get(f"{API}/{_env('WA_PHONE_ID')}", params={"fields": "display_phone_number"}, timeout=10,
+                          headers={"Authorization": f"Bearer {_env('WA_TOKEN')}"})
+            numero = re.sub(r"\D", "", (r.json() if r.content else {}).get("display_phone_number", ""))
+        except (httpx.HTTPError, ValueError) as e:
+            log.warning("WhatsApp: não deu para ler o número da linha: %s", e)
+    _linha.update(numero=numero, ate=agora + (86400 if numero else 600))
+    return numero
 
 
 def janela_aberta(db: Session, ld: Lead) -> bool:
