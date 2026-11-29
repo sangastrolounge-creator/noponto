@@ -13,7 +13,7 @@ from fastapi.responses import Response
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from . import apuracao, paises, regras, setores
+from . import paises, regras, setores
 from .core import gestor_logado, ir, render
 from .db import Fechamento, FechamentoLinha, Usuario, get_db
 
@@ -80,7 +80,7 @@ def montar(db: Session, e, setor: str = "") -> dict:
     for li in db.scalars(select(FechamentoLinha).join(Fechamento).where(FechamentoLinha.empresa_id == e.id)
                          .order_by(Fechamento.fim)):
         hist.setdefault(li.usuario_id, []).append(li)
-    ini, fim = apuracao.periodo_aberto(db, e)
+    ini, fim = paises.regras_de(e).periodo_aberto(db, e)
     aberto = {r["u"].id: r for r in paises.regras_de(e).apurar(db, e, ini, fim)}
     sid = setores.ler_filtro(db, e.id, setor)
     pessoas = list(db.scalars(select(Usuario).where(Usuario.empresa_id == e.id, Usuario.cadastro_excluido_em.is_(None))
