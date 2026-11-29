@@ -354,6 +354,28 @@ def fechamento_csv(fid: int, u: Usuario = Depends(gestor_logado), db: Session = 
                              f'attachment; filename="fechamento-{f.inicio}-a-{f.fim}.csv"'})
 
 
+def _alterdata(db: Session, u: Usuario, f) -> tuple[bytes, list[str]]:
+    from .db import DadosRH
+    from .paises import alterdata
+    linhas = sorted(f.linhas, key=lambda l: l.usuario.nome.lower())
+    rh = {r.usuario_id: r for r in db.scalars(select(DadosRH).where(DadosRH.empresa_id == u.empresa_id))}
+    return alterdata.gerar(u.empresa, f, [(l, rh.get(l.usuario_id)) for l in linhas])
+
+
+@rota.get("/painel/fechamento/{fid}/alterdata")
+def fechamento_alterdata(fid: int, request: Request, u: Usuario = Depends(gestor_logado),
+                         db: Session = Depends(get_db)):
+    """Arquivo de movimento para importar no Alterdata DP (Folha -> Lançamento por Funcionário -> Importar)."""
+    from .paises import alterdata
+    f = da_empresa(db, Fechamento, fid, u)
+    if not alterdata.configurado(u.empresa):
+        avisar(request, "Cadastre os códigos do Alterdata em Configurações → Contador.", "erro")
+        return ir("/painel/config#alterdata")
+    arquivo, _ = _alterdata(db, u, f)
+    return Response(arquivo, media_type="application/octet-stream",
+                    headers={"Content-Disposition": 'attachment; filename="MOV.DP"'})
+
+
 @rota.post("/painel/fechamento/{fid}/enviar-contador", dependencies=CSRF)
 def fechamento_enviar_contador(fid: int, request: Request, tarefas_bg: BackgroundTasks,
                                u: Usuario = Depends(gestor_logado), db: Session = Depends(get_db)):
@@ -387,9 +409,18 @@ def fechamento_enviar_contador(fid: int, request: Request, tarefas_bg: Backgroun
         "horas extras e intervalo não concedido.",
         "",
         f"Enviado por {u.nome} pelo {email_envio.plataforma()['nome']}. Responda este e-mail para falar com a empresa."])
+    anexos = [(nome, resp.body, "text/csv")]
+    from .paises import alterdata
+    if alterdata.configurado(e):
+        mov, sem_id = _alterdata(db, u, f)
+        anexos.append(("MOV.DP", mov, "application/octet-stream"))
+        texto += ("\n\nVai junto o arquivo MOV.DP para importar no Alterdata Departamento Pessoal: Folha → "
+                  "Lançamento por Funcionário → Importar.")
+        if sem_id:
+            texto += "\nSem código nem PIS (lançar à mão): " + ", ".join(sem_id) + "."
     tarefas_bg.add_task(email_envio.enviar_anexo, e.contador_email,
                         f"Ponto de {f.inicio:%d/%m/%Y} a {f.fim:%d/%m/%Y} — {e.nome}", texto,
-                        [(nome, resp.body, "text/csv")], u.email or "")
+                        anexos, u.email or "")
     regras.registrar(db, e.id, u.nome, "planilha enviada ao contador",
                      f"Planilha de {f.inicio:%d/%m/%Y} a {f.fim:%d/%m/%Y} enviada para {e.contador_email}.")
     db.commit()
