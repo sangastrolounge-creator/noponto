@@ -200,8 +200,8 @@
   <h2>{{ _('Exportar para o Alterdata') }}</h2>
   <p class="suave pequeno">{{ _('Se o seu contador usa o Alterdata Departamento Pessoal, o Fechamento gera o arquivo MOV.DP com as horas de cada funcionário, pronto para importar em Folha → Lançamento por Funcionário → Importar. Peça ao contador os códigos abaixo; deixe em branco o que não for usado.') }}</p>
   <div class="linha-form" style="grid-template-columns:repeat(auto-fit,minmax(180px,1fr))">
-    <div><label for="ad-empresa">{{ _('Código da empresa no Alterdata') }}</label><input id="ad-empresa" name="empresa" inputmode="numeric" maxlength="5" value="{{ ad.empresa }}" placeholder="00464"></div>
-    <div><label for="ad-dep">{{ _('Departamento') }}</label><input id="ad-dep" name="departamento" inputmode="numeric" maxlength="4" value="{{ ad.departamento }}" placeholder="1"></div>
+    <div><label for="ad-empresa">{{ _('Código da empresa no Alterdata') }}</label><input type="text" id="ad-empresa" name="empresa" inputmode="numeric" maxlength="5" value="{{ ad.empresa }}" placeholder="00464"></div>
+    <div><label for="ad-dep">{{ _('Departamento') }}</label><input type="text" id="ad-dep" name="departamento" inputmode="numeric" maxlength="4" value="{{ ad.departamento }}" placeholder="1"></div>
     <div><label for="ad-unidade">{{ _('Valores em') }}</label><select id="ad-unidade" name="unidade">
       <option value="min" {{ 'selected' if ad.unidade == 'min' }}>{{ _('Minutos (padrão do Alterdata)') }}</option>
       <option value="hora" {{ 'selected' if ad.unidade == 'hora' }}>{{ _('Horas com decimais') }}</option></select></div>
@@ -209,7 +209,7 @@
   <h3 style="margin:14px 0 6px">{{ _('Código do evento (rubrica) de cada item') }}</h3>
   <div class="linha-form" style="grid-template-columns:repeat(auto-fit,minmax(220px,1fr))">
     {% for chave, (campo, nome) in alterdata_eventos.items() %}
-    <div><label for="ad-{{ chave }}">{{ nome|traduz }}</label><input id="ad-{{ chave }}" name="ev_{{ chave }}" inputmode="numeric" maxlength="3" value="{{ ad.eventos[chave] }}" placeholder="000"></div>
+    <div><label for="ad-{{ chave }}">{{ nome|traduz }}</label><input type="text" id="ad-{{ chave }}" name="ev_{{ chave }}" inputmode="numeric" maxlength="3" value="{{ ad.eventos[chave] }}" placeholder="000"></div>
     {% endfor %}
   </div>
   <p class="ajuda">{{ _('O Alterdata acha cada funcionário pelo PIS (com o CNPJ da empresa cadastrado em Assinatura e plano) ou pelo código dele no Alterdata, que vai no campo Matrícula da ficha. Na primeira vez, importe junto com o contador e confira um funcionário.') }}</p>
