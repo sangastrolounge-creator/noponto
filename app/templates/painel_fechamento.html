@@ -90,6 +90,7 @@
       <td class="direita"><div class="acoes" style="justify-content:flex-end">
         <a class="botao mini claro" href="/painel/fechamento/resumo?de={{ f.inicio.isoformat() }}&ate={{ f.fim.isoformat() }}">{{ _('Resumo em PDF') }}</a>
         <a class="botao mini claro" href="/painel/fechamento/{{ f.id }}/planilha.csv">{{ _('Planilha para o contador') }}</a>
+        {% if alterdata_cfg(e).empresa %}<a class="botao mini claro" href="/painel/fechamento/{{ f.id }}/alterdata" title="{{ _('Importar no Alterdata: Folha → Lançamento por Funcionário → Importar') }}">{{ _('Arquivo do Alterdata') }}</a>{% endif %}
         {% if e.contador_email %}<form method="post" action="/painel/fechamento/{{ f.id }}/enviar-contador" class="inline">
           <input type="hidden" name="csrf" value="{{ csrf }}">
           <button class="botao mini" type="submit" title="{{ e.contador_email }}">{{ _('Enviar ao contador') }}</button>

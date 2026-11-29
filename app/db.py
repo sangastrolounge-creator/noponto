@@ -431,6 +431,7 @@ class Empresa(Base):
     obs_master: Mapped[str] = mapped_column(Text, default="")
     cpf_cnpj: Mapped[str] = mapped_column(String(20), default="")  # exigido pelo Asaas
     contador_email: Mapped[str] = mapped_column(String(160), default="")  # recebe a planilha do fechamento
+    alterdata: Mapped[str] = mapped_column(Text, default="")   # códigos do Alterdata DP (paises/alterdata.py)
     asaas_cliente_id: Mapped[str] = mapped_column(String(40), default="")
     asaas_assinatura_id: Mapped[str] = mapped_column(String(40), default="")
     # Plano por pessoa: quantas pessoas trabalharam nos últimos 30 dias e o valor que vai na próxima
@@ -1417,6 +1418,7 @@ COLUNAS_NOVAS = [
     ("usuarios", "guia_visto", "BOOLEAN NOT NULL DEFAULT 0"),
     ("empresas", "cpf_cnpj", "VARCHAR(20) NOT NULL DEFAULT ''"),
     ("empresas", "contador_email", "VARCHAR(160) NOT NULL DEFAULT ''"),
+    ("empresas", "alterdata", "TEXT NOT NULL DEFAULT ''"),
     ("empresas", "asaas_cliente_id", "VARCHAR(40) NOT NULL DEFAULT ''"),
     ("empresas", "asaas_assinatura_id", "VARCHAR(40) NOT NULL DEFAULT ''"),
     ("pagamentos", "plano_id", "INTEGER"),

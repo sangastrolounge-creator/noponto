@@ -25,6 +25,7 @@ from . import core
 from . import db as banco
 from . import crescimento, entrada, parceiros, rep
 from . import setores as setores_mod
+from .paises import alterdata  # noqa: E402
 from . import (ajuda, apuracao, empresa_teste, asaas, caixa, instagram, whatsapp, cobranca, conta, crm, rastreio, desligamento, lojas, vendedor, facial, logo_empresa, fase2, fase3, i18n, master, pagamento, push, regras,
                vendas, avisos_master, custos, email_envio, extra, ficha, gerentes, menu, mural,
                ponto_problemas, trocas, disponibilidade, avaliacao, relatorios, legal, salario_minimo, escala_justa, menores, conformidade, triagem, confirmacao, importar, perguntas, cerca, ferias, apropriacao, calendario, dashboard, faturamento, paises, fotos_equipe)
@@ -172,6 +173,8 @@ templates.env.globals.update(
     vendedor_ligado=vendedor.ligado,
     ajuda_disponivel=ajuda.disponivel,
     empresa_teste_id=empresa_teste.empresa_id,
+    alterdata_cfg=alterdata.config,
+    alterdata_eventos=alterdata.EVENTOS,
     caixa_nao_lidos=caixa.nao_lidos,
     origem_resumo=rastreio.resumo,
     local=lambda e, dt, f="%H:%M": regras.para_local(e, dt).strftime(f) if dt else "",

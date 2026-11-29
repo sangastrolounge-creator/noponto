@@ -358,6 +358,30 @@ def contador_email(request: Request, email: str = Form(""), u: Usuario = Depends
     return ir("/painel/config#contador")
 
 
+@rota.post("/painel/config/alterdata", dependencies=CSRF)
+async def config_alterdata(request: Request, u: Usuario = Depends(gestor_logado), db: Session = Depends(get_db)):
+    """Códigos do Alterdata DP para gerar o arquivo de movimento do fechamento."""
+    import json
+
+    from .paises import alterdata
+    form = await request.form()
+    cfg, erro = alterdata.limpar(form.get("empresa", ""), form.get("departamento", ""), form.get("unidade", ""),
+                                 {k: form.get(f"ev_{k}", "") for k in alterdata.EVENTOS})
+    if erro:
+        avisar(request, erro, "erro")
+        return ir("/painel/config#alterdata")
+    e = u.empresa
+    e.alterdata = json.dumps(cfg, ensure_ascii=False) if (cfg["empresa"] or any(cfg["eventos"].values())) else ""
+    regras.registrar(db, e.id, u.nome, "contador", "Códigos do Alterdata salvos." if e.alterdata
+                     else "Códigos do Alterdata removidos.")
+    db.commit()
+    if e.alterdata and not alterdata.configurado(e):
+        avisar(request, "Salvo. Para gerar o arquivo faltam o código da empresa e ao menos um evento.", "erro")
+    else:
+        avisar(request, "Códigos do Alterdata salvos." if e.alterdata else "Códigos do Alterdata removidos.")
+    return ir("/painel/config#alterdata")
+
+
 def contador_da_empresa(db: Session, e: Empresa) -> Parceiro | None:
     return db.get(Parceiro, e.parceiro_id) if e.parceiro_id else None
 
