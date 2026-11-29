@@ -178,3 +178,16 @@ def numero_exibido() -> str:
     if len(d) == 11:
         return f"da plataforma, ({d[:2]}) {d[2:7]}-{d[7:]},"
     return "da plataforma"
+
+
+def link(u) -> str:
+    """Link que abre a conversa com o WhatsApp da plataforma já com "ponto" escrito (botão no app).
+    Só quando a empresa usa o ponto pelo WhatsApp e a pessoa pode bater por ele."""
+    from .core import gps_liberado, plataforma
+    e = getattr(u, "empresa", None)
+    if not (e and e.ponto_whatsapp and (e.pais or "BR") != "US" and u.celular and gps_liberado(e)) or _so_pelo_app(u):
+        return ""
+    d = re.sub(r"\D", "", plataforma().get("whatsapp") or "")
+    if len(d) in (10, 11):
+        d = "55" + d
+    return f"https://wa.me/{d}?text=ponto" if len(d) >= 12 else ""

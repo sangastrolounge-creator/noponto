@@ -78,6 +78,11 @@
   <div class="suave pequeno">{% if aberta %}{{ _('Você entrou às {v1}.', v1=(local(e, aberta.momento))) }}{% if pausa and n == 1 %} {{ _('Seu intervalo é de {v1} min: bata a saída ao parar e a entrada ao voltar.', v1=(turno.intervalo_min)) }}{% endif %}{% elif pausa and n == 2 %}{{ _('Você saiu para o intervalo às {v1}.', v1=(local(e, batidas[-1].momento))) }}{% elif not so_totem %}{{ _('Vamos conferir se você está na empresa.') }}{% endif %}</div>
   <div id="retorno" class="retorno" role="status" hidden></div>
   <div id="fila-offline" class="aviso pequeno" role="status" hidden></div>
+  {% set zap = whatsapp_ponto_link(u) %}
+  {% if zap and not so_totem %}
+  <div id="ponto-zap" style="margin-top:12px">{{ zap_icone(zap, _('Bater ponto pelo WhatsApp'), 24, _('Bater ponto pelo WhatsApp')) }}</div>
+  <div class="suave pequeno" style="margin-top:4px">{{ _('Abre a conversa com o Data Worke com a palavra "ponto" escrita: é só enviar e tocar em "Enviar localização". Mande deste celular, o que está na sua ficha.') }}</div>
+  {% endif %}
   <p class="pequeno" style="margin:10px 0 0"><a href="/app/comprovantes">{{ _('Meus comprovantes de ponto') }}</a></p>
   {% if tem_totem %}
   <details class="totem-app" {{ 'open' if codigo or (so_totem and not antes_vigencia) }}>

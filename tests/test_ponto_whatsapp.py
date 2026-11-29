@@ -145,6 +145,25 @@ def main():
         db.scalar(select(Empresa)).exigir_foto = False
         db.commit()
 
+    # botão no app: abre o WhatsApp da plataforma com "ponto" escrito (só com o recurso ligado)
+    from app import ponto_whatsapp as pw
+    from app.core import plataforma_mudou
+    from app.db import Plataforma
+    with SessionLocal() as db:
+        db.get(Plataforma, 1).whatsapp = "(98) 98515-1050"
+        db.commit()
+    plataforma_mudou()
+    with SessionLocal() as db:
+        u = db.get(Usuario, aid)
+        u.empresa  # carrega
+        link = pw.link(u)
+        assert link == "https://wa.me/5598985151050?text=ponto", link
+        u.empresa.ponto_whatsapp = False
+        assert pw.link(u) == ""
+        u.empresa.exigir_foto, u.empresa.ponto_whatsapp = True, True
+        assert pw.link(u) == ""                       # foto exigida: só pelo app
+        db.rollback()
+
     # número que não é de funcionário: segue para o CRM normalmente
     postar(meta, texto("5511988887777", "ponto"))
     with SessionLocal() as db:
