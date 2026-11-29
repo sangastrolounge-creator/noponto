@@ -1939,6 +1939,7 @@
  "Falta META_PAGE_TOKEN no .env do servidor.": "META_PAGE_TOKEN is missing from the server .env.",
  "Falta a chave do Claude em Master → Claude.": "The Claude key is missing in Master → Claude.",
  "Falta abonada": "Excused absence",
+ "Falta colocar META_APP_SECRET e META_VERIFY_TOKEN (ou WA_APP_SECRET e WA_VERIFY_TOKEN) no arquivo .env do servidor e reiniciar o sistema.": "Add META_APP_SECRET and META_VERIFY_TOKEN (or WA_APP_SECRET and WA_VERIFY_TOKEN) to the server .env file and restart the system.",
  "Falta colocar META_APP_SECRET e META_VERIFY_TOKEN no arquivo .env do servidor e reiniciar o sistema.": "Add META_APP_SECRET and META_VERIFY_TOKEN to the server's .env file and restart the system.",
  "Falta justificada": "Justified absence",
  "Falta:": "Missing:",
