@@ -354,6 +354,7 @@ class Empresa(Base):
     fuso: Mapped[str] = mapped_column(String(40), default="America/Sao_Paulo")
     # --- confiança no ponto ---
     exigir_foto: Mapped[bool] = mapped_column(Boolean, default=False)
+    ponto_whatsapp: Mapped[bool] = mapped_column(Boolean, default=False)   # bater o ponto pelo WhatsApp
     aparelho_unico: Mapped[bool] = mapped_column(Boolean, default=True)
     ajuste_dias: Mapped[int] = mapped_column(Integer, default=7)   # até quantos dias atrás o funcionário pede ajuste
     fotos_dias: Mapped[int] = mapped_column(Integer, default=45)   # depois disso a foto é apagada
@@ -1379,6 +1380,7 @@ COLUNAS_NOVAS = [
     ("usuarios", "alcance_locais", "VARCHAR(300) NOT NULL DEFAULT ''"),
     ("usuarios", "setor_id", "INTEGER"),
     ("empresas", "exigir_foto", "BOOLEAN NOT NULL DEFAULT 0"),
+    ("empresas", "ponto_whatsapp", "BOOLEAN NOT NULL DEFAULT 0"),
     ("empresas", "aparelho_unico", "BOOLEAN NOT NULL DEFAULT 1"),
     ("empresas", "ajuste_dias", "INTEGER NOT NULL DEFAULT 7"),
     ("empresas", "fotos_dias", "INTEGER NOT NULL DEFAULT 45"),

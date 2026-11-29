@@ -26,7 +26,7 @@ from . import db as banco
 from . import crescimento, entrada, parceiros, rep
 from . import setores as setores_mod
 from .paises import alterdata  # noqa: E402
-from . import (ajuda, apuracao, empresa_teste, asaas, caixa, instagram, whatsapp, cobranca, conta, crm, rastreio, desligamento, lojas, vendedor, facial, logo_empresa, fase2, fase3, i18n, master, pagamento, push, regras,
+from . import (ajuda, apuracao, empresa_teste, ponto_whatsapp, asaas, caixa, instagram, whatsapp, cobranca, conta, crm, rastreio, desligamento, lojas, vendedor, facial, logo_empresa, fase2, fase3, i18n, master, pagamento, push, regras,
                vendas, avisos_master, custos, email_envio, extra, ficha, gerentes, menu, mural,
                ponto_problemas, trocas, disponibilidade, avaliacao, relatorios, legal, salario_minimo, escala_justa, menores, conformidade, triagem, confirmacao, importar, perguntas, cerca, ferias, apropriacao, calendario, dashboard, faturamento, paises, fotos_equipe)
 from .core import (APP_NOME, AQUI, CADASTRO_ABERTO, COOKIE_SECURE, HORA_RE,
@@ -174,6 +174,7 @@ templates.env.globals.update(
     ajuda_disponivel=ajuda.disponivel,
     empresa_teste_id=empresa_teste.empresa_id,
     alterdata_cfg=alterdata.config,
+    whatsapp_ponto_numero=ponto_whatsapp.numero_exibido,
     alterdata_eventos=alterdata.EVENTOS,
     caixa_nao_lidos=caixa.nao_lidos,
     origem_resumo=rastreio.resumo,
@@ -1242,7 +1243,7 @@ def config_salvar(request: Request, nome: str = Form(""), endereco: str = Form("
                   lat: str = Form(""), lng: str = Form(""), raio_m: str = Form("150"),
                   tolerancia_min: str = Form("10"), fuso: str = Form("America/Sao_Paulo"),
                   bloquear_fora: str = Form(""), ponto_na_lotacao: str = Form(""), exigir_foto: str = Form(""),
-                  aparelho_unico: str = Form(""), ajuste_dias: str = Form("7"),
+                  aparelho_unico: str = Form(""), ponto_whatsapp: str = Form(""), ajuste_dias: str = Form("7"),
                   fotos_dias: str = Form("45"), controle: str = Form("banco"),
                   intervalo_padrao_min: str = Form("60"), intervalo_auto: str = Form(""),
                   tolerancia_dia_min: str = Form("10"), pct_extra_normal: str = Form("50"),
@@ -1316,6 +1317,8 @@ def config_salvar(request: Request, nome: str = Form(""), endereco: str = Form("
     e.bloquear_fora = bool(bloquear_fora)
     e.ponto_na_lotacao = bool(ponto_na_lotacao)
     e.exigir_foto, e.aparelho_unico = bool(exigir_foto), bool(aparelho_unico)
+    if not eua:
+        e.ponto_whatsapp = bool(ponto_whatsapp)
     e.ajuste_dias, e.fotos_dias = int(aj), int(fd)
     if not eua:
         e.controle = controle if controle in ("banco", "extra") else "banco"
