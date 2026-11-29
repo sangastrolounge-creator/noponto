@@ -1,0 +1,55 @@
+{% extends "painel_base.html" %}
+{% block conteudo %}
+<div class="cabecalho">
+  <div><h1>{{ _('Relógio de ponto') }}</h1>
+    <p class="suave" style="margin:0">{{ _('Já tem um relógio de ponto físico? Traga as marcações dele para o Data Worke pelo arquivo AFD e feche o mês num lugar só.') }}</p></div>
+  <a class="botao claro" href="/painel/ponto">{{ _('Voltar para o ponto') }}</a>
+</div>
+{% if erro %}<div class="aviso erro">{{ _(erro) }}</div>{% endif %}
+
+{% if not previa %}
+<form method="post" action="/painel/ponto/relogio" enctype="multipart/form-data" class="cartao">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <h2>{{ _('1. Tire o AFD do relógio') }}</h2>
+  <p class="pequeno">{{ _('O AFD (Arquivo Fonte de Dados) sai pela porta USB do relógio (pen drive) ou pelo programa do fabricante (Henry, Control iD, Dimep, Madis, Topdata e outros). Servem os relógios da Portaria 671 e os antigos da Portaria 1510.') }}</p>
+  <p class="ajuda">{{ _('Cada marcação acha o funcionário pelo CPF (relógios da Portaria 671) ou pelo PIS (relógios antigos). Confira se esses números estão na ficha de cada um, em Equipe → ficha → Documentos.') }}</p>
+  <h2>{{ _('2. Escolha o período e envie') }}</h2>
+  <div class="linha-form" style="grid-template-columns:repeat(auto-fit,minmax(180px,1fr))">
+    <div><label for="rel-de">{{ _('De') }}</label><input type="date" id="rel-de" name="de" value="{{ de.isoformat() }}"></div>
+    <div><label for="rel-ate">{{ _('Até') }}</label><input type="date" id="rel-ate" name="ate" value="{{ ate.isoformat() }}"></div>
+  </div>
+  <div class="campo"><input type="file" name="arquivo" accept=".txt,.afd,text/plain" required aria-label="{{ _('Arquivo AFD do relógio') }}"></div>
+  <button class="botao" type="submit">{{ _('Ver a prévia') }}</button>
+  <p class="ajuda">{{ _('Nada é salvo antes de você conferir a prévia e confirmar. Pode enviar o mesmo arquivo de novo: as marcações que já entraram são puladas.') }}</p>
+</form>
+{% else %}
+<form method="post" action="/painel/ponto/relogio" class="cartao">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <input type="hidden" name="de" value="{{ de.isoformat() }}"><input type="hidden" name="ate" value="{{ ate.isoformat() }}">
+  <input type="hidden" name="confirmar" value="1">
+  <textarea name="conteudo" hidden>{{ conteudo }}</textarea>
+  <h2>{{ _('Prévia: {v1} marcação(ões) para importar', v1=previa.entram|length) }}</h2>
+  <p class="suave pequeno">{{ _('Arquivo no formato da {v1}, de {v2} a {v3}.', v1=leitura.formato|traduz, v2=de|fdata('%d/%m/%Y'), v3=ate|fdata('%d/%m/%Y')) }}</p>
+  {% if cnpj_outro %}<div class="alerta">{{ _('O CNPJ do arquivo é diferente do CNPJ da sua empresa. Confira se o AFD é do relógio certo.') }}</div>{% endif %}
+  {% if previa.por_pessoa %}
+  <div class="rolagem"><table>
+    <thead><tr><th>{{ _('Funcionário') }}</th><th class="direita">{{ _('Marcações') }}</th><th>{{ _('Primeira') }}</th><th>{{ _('Última') }}</th></tr></thead>
+    <tbody>{% for p in previa.por_pessoa %}
+      <tr><td class="nome-forte">{{ p.nome }}</td><td class="direita">{{ p.n }}</td><td>{{ p.de.strftime('%d/%m %H:%M') }}</td><td>{{ p.ate.strftime('%d/%m %H:%M') }}</td></tr>
+    {% endfor %}</tbody>
+  </table></div>
+  {% endif %}
+  {% if previa.sem_cadastro %}
+  <div class="alerta" style="margin-top:12px"><strong>{{ _('Sem funcionário com este CPF ou PIS (não entram):') }}</strong>
+    <ul style="margin:6px 0 0">{% for (tipo, ident), n in previa.sem_cadastro %}<li>{{ tipo|upper }} {{ ident }}: {{ _('{v1} marcação(ões)', v1=n) }}</li>{% endfor %}</ul>
+    <div class="pequeno" style="margin-top:6px">{{ _('Cadastre o número na ficha da pessoa (Equipe → ficha → Documentos) e envie o arquivo de novo.') }}</div></div>
+  {% endif %}
+  <p class="pequeno suave">{{ _('Puladas: {v1} repetida(s), {v2} fora das datas, {v3} em período já fechado.', v1=previa.repetidas, v2=previa.fora, v3=previa.fechado) }}{% if leitura.linhas_ruins %} {{ _('{v1} linha(s) do arquivo não puderam ser lidas.', v1=leitura.linhas_ruins) }}{% endif %}</p>
+  <p class="ajuda">{{ _('O relógio não diz se é entrada ou saída: o Data Worke segue a sequência de cada pessoa. As marcações entram como do relógio, sem gerar alertas.') }}</p>
+  <div class="acoes">
+    {% if previa.entram %}<button class="botao" type="submit">{{ _('Importar {v1} marcação(ões)', v1=previa.entram|length) }}</button>{% endif %}
+    <a class="botao claro" href="/painel/ponto/relogio">{{ _('Enviar outro arquivo') }}</a>
+  </div>
+</form>
+{% endif %}
+{% endblock %}
