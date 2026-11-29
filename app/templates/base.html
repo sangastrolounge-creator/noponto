@@ -60,6 +60,11 @@
 {% block corpo %}{% endblock %}
 <script>
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js").catch(function () {});
+// Ao sair ou ao entrar (talvez com outra conta), apaga a tela de ponto guardada para uso sem internet.
+document.addEventListener("submit", function (ev) {
+  var a = ev.target.getAttribute("action") || "";
+  if ((a === "/sair" || a === "/entrar") && window.caches) caches.delete("app-ponto").catch(function () {});
+}, true);
 // Liga o botão "receber avisos": pede permissão, inscreve o aparelho e manda ao servidor.
 window.ligarAvisos = function (botao, estado, chavePublica, csrf, textoLigado) {
   if (!botao || !chavePublica) return;

@@ -103,7 +103,10 @@ def main():
 
     # o service worker guarda a tela de ponto para abrir sem internet
     sw = ana.get("/sw.js").text
-    assert 'url.pathname === "/app"' in sw and "caches.delete(APP)" in sw
+    assert 'p === "/app"' in sw and "caches.delete(APP)" in sw
+    # sem internet, abrir pelo início ("/") ou pela entrada ("/entrar", onde o app do iPhone começa)
+    # também cai na tela de ponto guardada
+    assert 'p === "/" || p === "/entrar"' in sw and 'c.match("/app")' in sw
     print("ok: ponto sem internet")
 
 

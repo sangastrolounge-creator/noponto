@@ -296,6 +296,18 @@
         avisoFila();
       }, function () { enviando = false; avisoFila(); });   // ainda sem conexão (ou sessão vencida): tenta depois
   }
+  // Guarda esta tela no aparelho para abrir sem internet. Depois do login o navegador chega aqui por
+  // redirecionamento, que o service worker não vê; então a própria página se guarda se ainda não estiver.
+  if (window.caches && navigator.onLine !== false) {
+    caches.open("app-ponto").then(function (c) {
+      return c.match("/app").then(function (r) {
+        if (r) return;
+        return fetch("/app", { credentials: "same-origin" }).then(function (resp) {
+          if (resp.ok && !resp.redirected) return c.put("/app", resp);
+        });
+      });
+    }).catch(function () {});
+  }
   window.addEventListener("online", sincronizar);
   setTimeout(sincronizar, 800);
   setInterval(sincronizar, 60000);
