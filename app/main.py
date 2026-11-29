@@ -176,6 +176,7 @@ templates.env.globals.update(
     empresa_teste_id=empresa_teste.empresa_id,
     alterdata_cfg=alterdata.config,
     whatsapp_ponto_numero=ponto_whatsapp.numero_exibido,
+    whatsapp_ponto_link=ponto_whatsapp.link,
     alterdata_eventos=alterdata.EVENTOS,
     caixa_nao_lidos=caixa.nao_lidos,
     origem_resumo=rastreio.resumo,
