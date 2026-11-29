@@ -26,7 +26,7 @@ from . import db as banco
 from . import crescimento, entrada, parceiros, rep
 from . import setores as setores_mod
 from .paises import alterdata  # noqa: E402
-from . import (ajuda, social_robo, apuracao, empresa_teste, ponto_whatsapp, relogio_afd, asaas, caixa, instagram, whatsapp, cobranca, conta, crm, rastreio, desligamento, lojas, vendedor, facial, logo_empresa, fase2, fase3, i18n, master, pagamento, push, regras,
+from . import (ajuda, convite_whatsapp, social_robo, apuracao, empresa_teste, ponto_whatsapp, relogio_afd, asaas, caixa, instagram, whatsapp, cobranca, conta, crm, rastreio, desligamento, lojas, vendedor, facial, logo_empresa, fase2, fase3, i18n, master, pagamento, push, regras,
                vendas, avisos_master, custos, email_envio, extra, ficha, gerentes, menu, mural,
                ponto_problemas, trocas, disponibilidade, avaliacao, relatorios, legal, salario_minimo, escala_justa, menores, conformidade, triagem, confirmacao, importar, perguntas, cerca, ferias, apropriacao, calendario, dashboard, faturamento, paises, fotos_equipe)
 from .core import (APP_NOME, AQUI, CADASTRO_ABERTO, COOKIE_SECURE, HORA_RE,
@@ -1149,8 +1149,7 @@ def equipe(request: Request, setor: str = "", u: Usuario = Depends(gestor_logado
     for f in pessoas:
         link = link_convite(request, f)
         if link:
-            msg = (f"Olá {f.primeiro_nome}! Este é o seu acesso ao {master.plataforma()['nome']} da "
-                   f"{u.empresa.nome}, para ver sua escala e bater o ponto: {link}")
+            msg = convite_whatsapp.mensagem(db, f, link, master.plataforma()["nome"])
             convites[f.id] = {"link": link,
                               "zap": f"https://wa.me/55{f.celular}?text={quote(msg)}"}
     aparelhos: dict[int, list[Aparelho]] = {}
