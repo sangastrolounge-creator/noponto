@@ -172,22 +172,24 @@ def _avisar(alertas) -> None:
 
 
 def numero_exibido() -> str:
-    """WhatsApp da plataforma, para a tela de configuração: (98) 98515-1050."""
-    from .core import plataforma
-    d = re.sub(r"\D", "", plataforma().get("whatsapp") or "")
+    """WhatsApp que recebe o ponto (a linha da Cloud API), para a tela de configuração: (98) 98515-1050."""
+    from .whatsapp import numero_da_linha
+    d = numero_da_linha()
+    d = d[2:] if d.startswith("55") and len(d) in (12, 13) else d
     if len(d) == 11:
         return f"da plataforma, ({d[:2]}) {d[2:7]}-{d[7:]},"
+    if len(d) == 10:
+        return f"da plataforma, ({d[:2]}) {d[2:6]}-{d[6:]},"
     return "da plataforma"
 
 
 def link(u) -> str:
     """Link que abre a conversa com o WhatsApp da plataforma já com "ponto" escrito (botão no app).
     Só quando a empresa usa o ponto pelo WhatsApp e a pessoa pode bater por ele."""
-    from .core import gps_liberado, plataforma
+    from .core import gps_liberado
     e = getattr(u, "empresa", None)
     if not (e and e.ponto_whatsapp and (e.pais or "BR") != "US" and u.celular and gps_liberado(e)) or _so_pelo_app(u):
         return ""
-    d = re.sub(r"\D", "", plataforma().get("whatsapp") or "")
-    if len(d) in (10, 11):
-        d = "55" + d
+    from .whatsapp import numero_da_linha
+    d = numero_da_linha()
     return f"https://wa.me/{d}?text=ponto" if len(d) >= 12 else ""
