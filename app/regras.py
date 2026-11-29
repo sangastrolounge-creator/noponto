@@ -361,15 +361,24 @@ def totem_do_codigo(db: Session, e: Empresa, codigo: str) -> Totem | None:
     return None
 
 
+OFFLINE_MAX_H = 72   # ponto guardado sem internet vale até 3 dias depois
+
+
 def bater(db: Session, u: Usuario, lat: float | None, lng: float | None,
           precisao: float | None, aparelho: str = "", ua: str = "", foto: bytes | None = None,
-          totem: Totem | None = None, no_totem: bool = False, motivo: str = "") -> tuple[Batida, list[Alerta]]:
+          totem: Totem | None = None, no_totem: bool = False, motivo: str = "",
+          quando: datetime | None = None) -> tuple[Batida, list[Alerta]]:
     """Registra entrada ou saída (o que vier a seguir). Pelo celular confere o aparelho, a foto
     e a distância até um local da empresa; com o código do totem a presença já está provada;
     no próprio totem (no_totem, por PIN) não há aparelho nem foto para conferir."""
     e = u.empresa
-    agora_u = banco.agora()
+    agora_u = quando or banco.agora()   # quando: marcação feita sem internet, enviada depois
     agora_l = para_local(e, agora_u)
+    if quando:
+        ult = ultima_batida(db, u)
+        if ult and ult.momento >= quando:
+            raise ErroPonto("Já existe uma marcação depois deste horário, então o ponto guardado sem internet "
+                            "não entrou. Peça ao gestor para conferir em Ajuste de ponto.")
     if u.ponto_desde and agora_l.date() < u.ponto_desde:
         raise ErroPonto(f"Seu registro de ponto começa em {u.ponto_desde:%d/%m/%Y}. "
                         "Até lá você pode conhecer o app, mas o ponto ainda não é registrado.")
@@ -434,7 +443,8 @@ def bater(db: Session, u: Usuario, lat: float | None, lng: float | None,
                precisao_m=round(precisao) if precisao is not None else None,
                distancia_m=dist, dentro=dentro, local_nome=local_nome, origem=origem,
                motivo_fora=(motivo or "").strip()[:200] if dentro is False else "",
-               obs=f"totem {totem.nome}"[:200] if totem else "")
+               obs=f"totem {totem.nome}"[:200] if totem else
+               (f"marcada sem internet; recebida às {para_local(e, banco.agora()):%d/%m %H:%M}" if quando else ""))
     tol = e.tolerancia_min
 
     if aberta:

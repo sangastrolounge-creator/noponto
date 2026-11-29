@@ -77,6 +77,7 @@
   <button type="button" id="bater" class="botao-ponto {{ 'saida' if aberta }}" {{ 'hidden' if so_totem }}>{{ (_('Sair para o intervalo') if pausa and n == 1 else _('Bater saída')) if aberta else (_('Voltar do intervalo') if pausa and n == 2 else _('Bater ponto')) }}</button>
   <div class="suave pequeno">{% if aberta %}{{ _('Você entrou às {v1}.', v1=(local(e, aberta.momento))) }}{% if pausa and n == 1 %} {{ _('Seu intervalo é de {v1} min: bata a saída ao parar e a entrada ao voltar.', v1=(turno.intervalo_min)) }}{% endif %}{% elif pausa and n == 2 %}{{ _('Você saiu para o intervalo às {v1}.', v1=(local(e, batidas[-1].momento))) }}{% elif not so_totem %}{{ _('Vamos conferir se você está na empresa.') }}{% endif %}</div>
   <div id="retorno" class="retorno" role="status" hidden></div>
+  <div id="fila-offline" class="aviso pequeno" role="status" hidden></div>
   <p class="pequeno" style="margin:10px 0 0"><a href="/app/comprovantes">{{ _('Meus comprovantes de ponto') }}</a></p>
   {% if tem_totem %}
   <details class="totem-app" {{ 'open' if codigo or (so_totem and not antes_vigencia) }}>
@@ -169,7 +170,13 @@
   var USA_GPS = {{ 'true' if gps_liberado(e) else 'false' }};
   var botao = document.getElementById("bater"), ret = document.getElementById("retorno"),
       relogio = document.getElementById("relogio");
-  var desvio = new Date("{{ agora.strftime('%Y-%m-%dT%H:%M:%S') }}").getTime() - Date.now();
+  // Diferença entre o fuso da empresa e o do celular (múltiplo de 15 min). Se a tela abriu guardada, sem
+  // internet, a hora da página é antiga: usa a diferença da última vez que ela abriu on-line.
+  var desvio = Math.round((new Date("{{ agora.strftime('%Y-%m-%dT%H:%M:%S') }}").getTime() - Date.now()) / 900000) * 900000;
+  try {
+    if (navigator.onLine === false) desvio = parseInt(localStorage.getItem("ponto-desvio") || "0", 10) || 0;
+    else localStorage.setItem("ponto-desvio", String(desvio));
+  } catch (e) {}
   setInterval(function () {
     var d = new Date(Date.now() + desvio);
     relogio.textContent = ("0" + d.getHours()).slice(-2) + ":" + ("0" + d.getMinutes()).slice(-2) + ":" + ("0" + d.getSeconds()).slice(-2);
@@ -240,16 +247,71 @@
       });
     } else semRosto();
   });
+  // Sem internet: a marcação fica guardada neste celular (com a hora em que foi feita) e vai sozinha
+  // quando a conexão voltar. O ponto pelo código do totem não entra na fila: o código vale só um minuto.
+  var FILA = "ponto-fila-{{ u.id }}";
+  function fila() { try { return JSON.parse(localStorage.getItem(FILA) || "[]") || []; } catch (e) { return []; } }
+  function gravarFila(l) { try { localStorage.setItem(FILA, JSON.stringify(l)); return true; } catch (e) { return false; } }
+  function horaDe(ms) { var d = new Date(ms + desvio); return ("0" + d.getHours()).slice(-2) + ":" + ("0" + d.getMinutes()).slice(-2); }
+  function avisoFila() {
+    var el = document.getElementById("fila-offline"), n = fila().length;
+    if (!el) return;
+    el.hidden = !n;
+    el.textContent = n === 1 ? t("1 ponto guardado sem internet, aguardando a conexão para ser enviado.")
+                             : n + " " + t("pontos guardados sem internet, aguardando a conexão para serem enviados.");
+  }
+  function guardar(dados) {
+    var l = fila(), item = {}, k;
+    for (k in dados) item[k] = dados[k];
+    item.quando_ms = Date.now();
+    l.push(item);
+    if (!gravarFila(l)) { mostrar("erro", t("Sem internet e sem espaço no celular para guardar o ponto. Tente de novo quando a conexão voltar.")); botao.disabled = false; return; }
+    mostrar("ok", t("Sem internet agora: o ponto das") + " " + horaDe(item.quando_ms) + " " + t("ficou guardado neste celular e será enviado sozinho quando a conexão voltar. Não precisa bater de novo."));
+    avisoFila();
+    setTimeout(function () { botao.disabled = false; }, 60000);
+  }
+  var enviando = false;
+  function sincronizar() {
+    var l = fila();
+    if (enviando || !l.length || navigator.onLine === false) { avisoFila(); return; }
+    enviando = true;
+    var item = l[0], corpo = {}, k;
+    for (k in item) if (k !== "quando_ms") corpo[k] = item[k];
+    corpo.offline = { quando_ms: item.quando_ms, agora_ms: Date.now() };
+    fetch("/app/ponto", { method: "POST", headers: { "Content-Type": "application/json", "X-CSRF": "{{ csrf }}" },
+                          body: JSON.stringify(corpo) })
+      .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, j: j }; }); })
+      .then(function (x) {
+        var resto = fila().slice(1);    // enviado ou recusado pela regra: sai da fila (não fica tentando para sempre)
+        gravarFila(resto);
+        mostrar(x.ok ? "ok" : "erro", x.ok ? x.j.mensagem : (t("O ponto guardado das") + " " + horaDe(item.quando_ms) + " " + t("não foi aceito:") + " " + (x.j.erro || "")));
+        enviando = false;
+        if (resto.length) setTimeout(sincronizar, 1500);
+        else if (x.ok) setTimeout(function () { location.href = "/app"; }, 2500);
+        avisoFila();
+      }, function () { enviando = false; avisoFila(); });   // ainda sem conexão (ou sessão vencida): tenta depois
+  }
+  window.addEventListener("online", sincronizar);
+  setTimeout(sincronizar, 800);
+  setInterval(sincronizar, 60000);
+  if (navigator.onLine === false) mostrar("info", t("Sem internet agora. Pode bater o ponto: ele fica guardado neste celular e é enviado quando a conexão voltar."));
   function enviar(dados) {
     for (var k in extra) dados[k] = extra[k];
+    if (navigator.onLine === false && !dados.codigo) { guardar(dados); return; }
     mostrar("info", t("Registrando o ponto…"));
     fetch("/app/ponto", {
       method: "POST", headers: { "Content-Type": "application/json", "X-CSRF": "{{ csrf }}" },
       body: JSON.stringify(dados)
     }).then(function (r) {
       return r.json().then(function (j) { return { ok: r.ok, j: j }; });
+    }, function (err) {
+      return { rede: true };                // não chegou ao servidor
     }).then(function (x) {
-      if (x.ok) { mostrar("ok", x.j.mensagem); setTimeout(function () { location.href = "/app"; }, 1800); }
+      if (x.rede) {
+        if (!dados.codigo) guardar(dados);
+        else { mostrar("erro", t("Sem internet: o código do totem só vale on-line. Use o PIN no tablet.")); botao.disabled = false; }
+      }
+      else if (x.ok) { mostrar("ok", x.j.mensagem); setTimeout(function () { location.href = "/app"; }, 1800); }
       else if (x.j.codigo === "precisa_motivo" && !dados.motivo) {
         var motivo = window.prompt(x.j.erro + "\n\n" + t("Motivo (ex.: entrega externa, evento, GPS errado):"));
         if (motivo && motivo.trim()) { dados.motivo = motivo.trim().slice(0, 200); enviar(dados); }
@@ -257,7 +319,7 @@
       }
       else { mostrar("erro", x.j.erro || x.j.detail || t("Não foi possível registrar.")); botao.disabled = false; }
     }).catch(function () {
-      mostrar("erro", t("Sem conexão ou sessão expirada. Confira a internet, recarregue a página e tente de novo."));
+      mostrar("erro", t("Sua sessão venceu. Recarregue a página e tente de novo."));
       botao.disabled = false;
     });
   }
