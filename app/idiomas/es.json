@@ -1939,6 +1939,7 @@
  "Falta META_PAGE_TOKEN no .env do servidor.": "Falta META_PAGE_TOKEN en el .env del servidor.",
  "Falta a chave do Claude em Master → Claude.": "Falta la clave de Claude en Master → Claude.",
  "Falta abonada": "Falta justificada",
+ "Falta colocar META_APP_SECRET e META_VERIFY_TOKEN (ou WA_APP_SECRET e WA_VERIFY_TOKEN) no arquivo .env do servidor e reiniciar o sistema.": "Falta poner META_APP_SECRET y META_VERIFY_TOKEN (o WA_APP_SECRET y WA_VERIFY_TOKEN) en el archivo .env del servidor y reiniciar el sistema.",
  "Falta colocar META_APP_SECRET e META_VERIFY_TOKEN no arquivo .env do servidor e reiniciar o sistema.": "Falta poner META_APP_SECRET y META_VERIFY_TOKEN en el archivo .env del servidor y reiniciar el sistema.",
  "Falta justificada": "Falta justificada",
  "Falta:": "Falta:",

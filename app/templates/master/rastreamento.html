@@ -48,7 +48,7 @@
   </form>
   <p class="suave pequeno">{{ _('O mesmo assistente do WhatsApp responde no direct e no Messenger: tira dúvidas, mostra os planos e manda o link do teste grátis. Ele para naquela conversa quando alguém do time responde pelo Meta Business Suite ou quando a pessoa pede uma pessoa, e deixa uma tarefa no CRM. Ao ligar, desligue as Perguntas frequentes no Meta Business Suite para não responder duas vezes.') }}{% if not dr_envia %} <strong>{{ _('Falta META_PAGE_TOKEN (token da página com pages_messaging e instagram_manage_messages) no .env do servidor.') }}</strong>{% endif %}{% if not ia_ok %} <strong>{{ _('Falta a chave do Claude em Master → Claude.') }}</strong>{% endif %}</p>
   {% else %}
-  <p><span class="etiqueta">{{ _('Desligado') }}</span> {{ _('Falta colocar META_APP_SECRET e META_VERIFY_TOKEN no arquivo .env do servidor e reiniciar o sistema.') }}</p>
+  <p><span class="etiqueta">{{ _('Desligado') }}</span> {{ _('Falta colocar META_APP_SECRET e META_VERIFY_TOKEN (ou WA_APP_SECRET e WA_VERIFY_TOKEN) no arquivo .env do servidor e reiniciar o sistema.') }}</p>
   {% endif %}
   <p class="suave pequeno">{{ _('Endereço para colar no painel da Meta (URL de retorno de chamada):') }}</p>
   <p><code>{{ ig_url }}</code></p>

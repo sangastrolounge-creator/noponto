@@ -9,6 +9,7 @@ Configuração, só em variáveis de ambiente (arquivo .env do servidor, nunca n
   META_APP_SECRET    chave secreta do app (Meta for Developers -> Configurações do app -> Básico).
                      Confere a assinatura X-Hub-Signature-256 de cada aviso; sem ela o endereço recusa tudo.
   META_VERIFY_TOKEN  palavra combinada que você inventa e cola também no painel da Meta ao ligar o webhook.
+                     Sem as duas, usa WA_APP_SECRET e WA_VERIFY_TOKEN (o mesmo app do WhatsApp).
   META_IG_TOKEN      (opcional) token de acesso do Instagram/página, para buscar o @ e o nome de quem escreveu.
                      Sem ele o lead é criado com o número interno do remetente e você completa o @ na ficha.
 
@@ -35,11 +36,12 @@ TEXTO_MAX = 2000
 
 
 def _segredo() -> str:
-    return os.environ.get("META_APP_SECRET", "").strip()
+    """A chave secreta do app; é a mesma do WhatsApp quando os dois usam o mesmo app da Meta."""
+    return (os.environ.get("META_APP_SECRET", "") or os.environ.get("WA_APP_SECRET", "")).strip()
 
 
 def _verificacao() -> str:
-    return os.environ.get("META_VERIFY_TOKEN", "").strip()
+    return (os.environ.get("META_VERIFY_TOKEN", "") or os.environ.get("WA_VERIFY_TOKEN", "")).strip()
 
 
 def ligado() -> bool:
