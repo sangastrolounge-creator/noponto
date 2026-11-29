@@ -99,7 +99,7 @@ def quem_e(db: Session, ld: Lead, wa_id: str) -> str:
     from . import whatsapp
     from .core import situacao
     from .db import Empresa, Usuario
-    tel = whatsapp.telefone_do_wa(wa_id)
+    tel = whatsapp.telefone_do_wa(wa_id) if wa_id else ""
     u = db.scalar(select(Usuario).where(Usuario.celular == tel, Usuario.ativo.is_(True)).limit(1)) if tel else None
     e = db.get(Empresa, u.empresa_id) if u else (db.get(Empresa, ld.empresa_id) if ld.empresa_id else None)
     if not e:
@@ -115,8 +115,8 @@ def quem_e(db: Session, ld: Lead, wa_id: str) -> str:
     return ", ".join(x for x in (pessoa, plano, sit) if x)
 
 
-def perguntar(db: Session, historico: list[dict], quem: str = "", voz: bool = False) -> str:
-    """Chama o Claude com o mesmo texto do vendedor do site e as regras do WhatsApp."""
+def perguntar(db: Session, historico: list[dict], quem: str = "", voz: bool = False, extra: str = "") -> str:
+    """Chama o Claude com o mesmo texto do vendedor do site e as regras do WhatsApp (ou as do canal, em extra)."""
     from . import revisor, vendedor
     from .core import plataforma
     chave = revisor.chave(db)
@@ -124,7 +124,7 @@ def perguntar(db: Session, historico: list[dict], quem: str = "", voz: bool = Fa
         return ""
     import anthropic
     marca = plataforma()["nome"]
-    sistema = vendedor.sistema(db, SITE) + EXTRA.replace("{marca}", marca)
+    sistema = vendedor.sistema(db, SITE) + (extra or EXTRA.replace("{marca}", marca))
     if quem:
         from .guia_uso import GUIA
         sistema += CLIENTE.replace("{marca}", marca).replace("{quem}", quem).replace("{guia}", GUIA)
@@ -139,7 +139,7 @@ def perguntar(db: Session, historico: list[dict], quem: str = "", voz: bool = Fa
         return ""
 
 
-def preparar(resposta: str) -> tuple[str, bool, dict]:
+def preparar(resposta: str, origem: str = "whatsapp") -> tuple[str, bool, dict]:
     """Tira as marcas da resposta: devolve (texto para a pessoa, pediu humano, dados do lead).
     dados pode trazer empresa, funcionarios, problema (resumo) e link (o do teste, à parte do texto)."""
     dados = {}
@@ -161,7 +161,7 @@ def preparar(resposta: str) -> tuple[str, bool, dict]:
         resposta = (resposta[:m.start()] + resposta[m.end():]).strip()
     humano = "[HUMANO]" in resposta
     from .core import plataforma
-    link = f"{SITE}/cadastro?utm_source=whatsapp&utm_medium=robo" if plataforma()["cadastro_aberto"] else ""
+    link = f"{SITE}/cadastro?utm_source={origem}&utm_medium=robo" if plataforma()["cadastro_aberto"] else ""
     resposta = re.sub(r"\(?\s*(?:https?://)?[\w.-]*(?:\.[a-z]{2,})?/cadastro\S*\s*\)?", " [TESTE] ", resposta)
     if "[TESTE]" in resposta:
         resposta = re.sub(r"[ \t]*\[TESTE\][ \t]*", " ", resposta).strip()
@@ -176,7 +176,7 @@ def pausar(db: Session, ld: Lead, motivo: str) -> None:
     from . import crm
     if not ld.robo_pausado:
         ld.robo_pausado = True
-        crm.registrar(db, ld, f"Robô do WhatsApp parou: {motivo}.")
+        crm.registrar(db, ld, f"Robô parou: {motivo}.")
 
 
 def responder(lead_id: int) -> None:

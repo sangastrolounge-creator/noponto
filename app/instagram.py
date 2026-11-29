@@ -2,7 +2,8 @@
 
 A Meta avisa cada mensagem nova do direct do @data.worke neste endereço (webhook). Para cada mensagem recebida:
 acha ou cria o lead (origem Instagram, sem dono, na fila), guarda o @ de quem mandou e registra o texto no
-histórico. O sistema NÃO responde: a resposta automática continua no Meta Business Suite.
+histórico. Também recebe o Messenger da página (lead de origem Facebook). Com o robô ligado em Master ->
+Rastreamento, o assistente responde (social_robo.py); senão, a resposta fica com o time e o Meta Business Suite.
 
 Configuração, só em variáveis de ambiente (arquivo .env do servidor, nunca no código):
   META_APP_SECRET    chave secreta do app (Meta for Developers -> Configurações do app -> Básico).
@@ -80,22 +81,28 @@ async def receber(request: Request, tarefas: BackgroundTasks):
 
 
 def mensagens(dados: dict) -> list[dict]:
-    """Só as mensagens recebidas com texto (ignora as enviadas pela própria conta, leituras e reações)."""
+    """As mensagens com texto: as recebidas e os ecos das respostas da própria conta (do robô ou do time,
+    pelo Meta Business Suite). Ignora leituras, reações e mensagens apagadas."""
     saida = []
     if not isinstance(dados, dict) or dados.get("object") not in ("instagram", "page"):
         return saida
+    canal = "instagram" if dados.get("object") == "instagram" else "messenger"
     for ent in dados.get("entry") or []:
         conta = str(ent.get("id", ""))
         for ev in ent.get("messaging") or []:
             msg = ev.get("message") or {}
             remetente = str((ev.get("sender") or {}).get("id", ""))
-            if not msg or msg.get("is_echo") or msg.get("is_deleted") or not remetente or remetente == conta:
+            destino = str((ev.get("recipient") or {}).get("id", ""))
+            eco = bool(msg.get("is_echo")) or (remetente == conta and bool(conta))
+            pessoa = destino if eco else remetente
+            if not msg or msg.get("is_deleted") or not pessoa or pessoa == conta:
                 continue
             texto = (msg.get("text") or "").strip()
             if not texto and msg.get("attachments"):
                 texto = "[enviou um anexo]"
             if texto:
-                saida.append({"de": remetente[:40], "mid": str(msg.get("mid", ""))[:120], "texto": texto[:TEXTO_MAX]})
+                saida.append({"de": pessoa[:40], "mid": str(msg.get("mid", ""))[:120], "texto": texto[:TEXTO_MAX],
+                              "canal": canal, "eco": eco})
     return saida
 
 
@@ -116,22 +123,58 @@ def perfil(igsid: str) -> dict:
     return {}
 
 
+def perfil_messenger(psid: str) -> dict:
+    """Nome de quem escreveu no Messenger (precisa do META_PAGE_TOKEN). Em erro, devolve {}."""
+    token = os.environ.get("META_PAGE_TOKEN", "").strip()
+    if not token:
+        return {}
+    try:
+        r = httpx.get(f"https://graph.facebook.com/v21.0/{psid}", params={"fields": "name", "access_token": token},
+                      timeout=10)
+        if r.status_code == 200:
+            return {"username": "", "name": str(r.json().get("name") or "")}
+        log.warning("Messenger: perfil %s não veio (HTTP %s)", psid, r.status_code)
+    except (httpx.HTTPError, ValueError) as e:
+        log.warning("Messenger: erro ao buscar o perfil: %s", e)
+    return {}
+
+
+def _eco(db, m: dict) -> None:
+    """Resposta da própria conta. Se não foi o robô, foi alguém do time pelo Meta Business Suite: entra no
+    histórico e o robô para naquela conversa. Eco de quem ainda não é lead (o direct da automação ESCALA) é
+    ignorado."""
+    from . import social_robo, whatsapp_robo
+    ld = db.scalar(select(Lead).where(Lead.instagram_id == m["de"]))
+    if ld is None or social_robo.nosso_eco(m["de"], m["texto"]):
+        return
+    db.add(LeadAtividade(lead_id=ld.id, tipo="direct_time", texto=m["texto"], ref=m["mid"], criado_em=banco.agora()))
+    ld.atualizado_em = banco.agora()
+    if social_robo.ligado(db):
+        whatsapp_robo.pausar(db, ld, "alguém do time respondeu pelo Meta Business Suite")
+
+
 def processar(msgs: list[dict]) -> None:
-    from . import crm
+    from . import crm, social_robo
     agora = banco.agora()
+    responder = []
     with SessionLocal() as db:
         for m in msgs:
             if m["mid"] and db.scalar(select(LeadAtividade.id).where(LeadAtividade.ref == m["mid"])):
-                continue   # a Meta reenviou o mesmo aviso
+                continue   # a Meta reenviou o mesmo aviso (ou é o eco de uma resposta já registrada)
+            if m.get("eco"):
+                _eco(db, m)
+                continue
+            insta = m.get("canal", "instagram") == "instagram"
             ld = db.scalar(select(Lead).where(Lead.instagram_id == m["de"]))
             novo = ld is None
             if novo:
-                p = perfil(m["de"])
+                p = perfil(m["de"]) if insta else perfil_messenger(m["de"])
                 ig = crm.arroba(p.get("username", ""))
                 ld = crm._achar(db, instagram=ig) if ig else None
                 if ld is None:
-                    ld = Lead(origem="instagram", etapa="novo", dono_id=None, autorizou=False,
-                              nome=(p.get("name") or (f"@{ig}" if ig else "Instagram (sem @)"))[:80],
+                    sem = "Instagram (sem @)" if insta else "Messenger (sem nome)"
+                    ld = Lead(origem="instagram" if insta else "facebook", etapa="novo", dono_id=None,
+                              autorizou=False, nome=(p.get("name") or (f"@{ig}" if ig else sem))[:80],
                               instagram=ig, criado_em=agora, atualizado_em=agora)
                     db.add(ld)
                 else:
@@ -139,10 +182,19 @@ def processar(msgs: list[dict]) -> None:
                 ld.instagram_id = m["de"]
                 db.flush()
                 if novo:
-                    crm.registrar(db, ld, "Chegou pelo direct do Instagram." if ig else
-                                  "Chegou pelo direct do Instagram. Complete o @ na ficha.")
-                    crm.retorno_24h(db, ld)
-            db.add(LeadAtividade(lead_id=ld.id, tipo="instagram", texto=m["texto"], ref=m["mid"], criado_em=agora))
+                    if not insta:
+                        crm.registrar(db, ld, "Chegou pelo Messenger do Facebook.")
+                    else:
+                        crm.registrar(db, ld, "Chegou pelo direct do Instagram." if ig else
+                                      "Chegou pelo direct do Instagram. Complete o @ na ficha.")
+                    crm.retorno_24h(db, ld, "Instagram" if insta else "Messenger")
+            db.add(LeadAtividade(lead_id=ld.id, tipo="instagram" if insta else "messenger", texto=m["texto"],
+                                 ref=m["mid"], criado_em=agora))
             ld.atualizado_em = agora
+            if ld.id not in responder:
+                responder.append(ld.id)
         db.commit()
-
+        if not social_robo.ligado(db):
+            responder = []
+    for lid in responder:
+        social_robo.responder(lid)
