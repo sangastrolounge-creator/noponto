@@ -26,7 +26,7 @@ from . import db as banco
 from . import crescimento, entrada, parceiros, rep
 from . import setores as setores_mod
 from .paises import alterdata  # noqa: E402
-from . import (ajuda, apuracao, empresa_teste, ponto_whatsapp, asaas, caixa, instagram, whatsapp, cobranca, conta, crm, rastreio, desligamento, lojas, vendedor, facial, logo_empresa, fase2, fase3, i18n, master, pagamento, push, regras,
+from . import (ajuda, apuracao, empresa_teste, ponto_whatsapp, relogio_afd, asaas, caixa, instagram, whatsapp, cobranca, conta, crm, rastreio, desligamento, lojas, vendedor, facial, logo_empresa, fase2, fase3, i18n, master, pagamento, push, regras,
                vendas, avisos_master, custos, email_envio, extra, ficha, gerentes, menu, mural,
                ponto_problemas, trocas, disponibilidade, avaliacao, relatorios, legal, salario_minimo, escala_justa, menores, conformidade, triagem, confirmacao, importar, perguntas, cerca, ferias, apropriacao, calendario, dashboard, faturamento, paises, fotos_equipe)
 from .core import (APP_NOME, AQUI, CADASTRO_ABERTO, COOKIE_SECURE, HORA_RE,
@@ -152,6 +152,7 @@ app.include_router(conta.rota)
 app.include_router(lojas.rota)
 app.include_router(ajuda.rota)
 app.include_router(empresa_teste.rota)
+app.include_router(relogio_afd.rota)
 app.include_router(vendedor.rota)
 # Rotas só das empresas dos EUA (empresa de outro país recebe 404)
 from .paises.us import descanso as _us_descanso, escala_justa as _us_fw  # noqa: E402
