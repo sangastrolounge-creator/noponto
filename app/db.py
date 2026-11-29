@@ -360,6 +360,8 @@ class Empresa(Base):
     fotos_dias: Mapped[int] = mapped_column(Integer, default=45)   # depois disso a foto é apagada
     # --- jornada e banco de horas ---
     controle: Mapped[str] = mapped_column(String(8), default="banco")  # banco | extra
+    # Prazo para compensar o banco (CLT art. 59): 6 meses (acordo individual), 12 (coletivo) ou 1 (no mês).
+    banco_meses: Mapped[int] = mapped_column(Integer, default=6)
     intervalo_padrao_min: Mapped[int] = mapped_column(Integer, default=60)
     # Desconta o intervalo de quem trabalhou mais de 6 h e não bateu a saída para o intervalo.
     intervalo_auto: Mapped[bool] = mapped_column(Boolean, default=True)
@@ -1412,6 +1414,7 @@ COLUNAS_NOVAS = [
     ("batidas", "anulada_por", "VARCHAR(120) NOT NULL DEFAULT ''"),
     ("batidas", "anulada_em", "DATETIME"),
     ("empresas", "controle", "VARCHAR(8) NOT NULL DEFAULT 'banco'"),
+    ("empresas", "banco_meses", "INTEGER NOT NULL DEFAULT 6"),
     ("empresas", "intervalo_padrao_min", "INTEGER NOT NULL DEFAULT 60"),
     ("empresas", "intervalo_auto", "BOOLEAN NOT NULL DEFAULT 1"),
     ("empresas", "tolerancia_dia_min", "INTEGER NOT NULL DEFAULT 10"),
