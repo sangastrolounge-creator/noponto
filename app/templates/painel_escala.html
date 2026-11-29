@@ -239,8 +239,13 @@
       </select></div>
     {% if fw and fw.regra.muda %}<div class="alerta pequeno" id="d-janela" hidden>{{ _('Esta escala já foi publicada e o dia está dentro do prazo de aviso: a mudança gera predictability pay.') }}
       <label class="marcar" style="margin-top:6px"><input type="checkbox" name="a_pedido" value="1" id="d-pedido"><span>{{ _('Mudança a pedido do funcionário (por escrito): sem adicional') }}</span></label></div>{% endif %}
-    <label class="marcar campo"><input type="checkbox" name="fixar" value="1" id="d-fixar" checked>
-      <span>{{ _('Repetir toda semana (escala fixa)') }}<br><span class="ajuda" id="d-fixar-ajuda"></span></span></label>
+    <div class="campo"><label for="d-repeticao">{{ _('Repetição') }}</label>
+      <select name="repeticao" id="d-repeticao">
+        <option value="semana">{{ _('Toda semana (escala fixa)') }}</option>
+        <option value="mes" id="d-rep-mes">{{ _('Uma vez por mês') }}</option>
+        <option value="nao">{{ _('Não repetir (só esta vez)') }}</option>
+      </select>
+      <div class="ajuda" id="d-fixar-ajuda"></div></div>
     {% if locais %}<label class="marcar campo" id="d-local-sempre-linha" hidden><input type="checkbox" name="local_sempre" value="1" id="d-local-sempre">
       <span>{{ _('Usar este local também nas próximas semanas') }}<br><span class="ajuda">{{ _('Desmarcado, o local escolhido vale só para este dia; nas outras semanas a pessoa volta ao local dela.') }}</span></span></label>{% endif %}
     <div class="acoes" style="justify-content:flex-end">
@@ -254,19 +259,34 @@
   var dlg = document.getElementById("dlg"), horas = document.getElementById("d-horas");
   function g(id) { return document.getElementById(id); }
   function modo() { return dlg.querySelector("input[name=modo]:checked").value; }
+  // "toda 2ª terça-feira do mês" a partir da data clicada (5ª ocorrência = a última do mês)
+  var DIAS_EXT = [t("domingo"), t("segunda-feira"), t("terça-feira"), t("quarta-feira"), t("quinta-feira"), t("sexta-feira"), t("sábado")];
+  function regraMes(iso) {
+    var p = iso.split("-"), d = new Date(+p[0], +p[1] - 1, +p[2]), n = Math.min(5, Math.floor((d.getDate() - 1) / 7) + 1);
+    var masc = d.getDay() === 0 || d.getDay() === 6, dia = DIAS_EXT[d.getDay()];
+    if (n === 5) return (masc ? t("todo último") : t("toda última")) + " " + dia + " " + t("do mês");
+    return (masc ? t("todo") : t("toda")) + " " + n + (masc ? "º" : "ª") + " " + dia + " " + t("do mês");
+  }
+  function rep() { return g("d-repeticao").value; }
   function explicar() {
-    var fixo = g("d-fixar").checked, m = modo();
-    g("d-fixar-ajuda").textContent = fixo
+    var r = rep(), m = modo(), regra = regraMes(g("d-data").value);
+    g("d-rep-mes").textContent = t("Uma vez por mês") + ": " + regra;
+    g("d-repetir").disabled = r === "mes";
+    if (r === "mes") g("d-repetir").value = "dia";
+    g("d-fixar-ajuda").textContent = r === "semana"
       ? (m === "limpar" ? t("Tira este dia da escala fixa: ele fica sem escala daqui em diante.")
                         : t("Vale deste dia em diante, toda semana, até você mudar. Substitui o que estava marcado nas próximas semanas."))
+      : r === "mes"
+      ? (m === "limpar" ? t("Tira a regra mensal deste dia: nos próximos meses ele volta à escala da semana.")
+                        : t("Vale deste dia em diante, uma vez por mês:") + " " + regra + ". " + t("Nesses dias, vale por cima da escala fixa da semana."))
       : (m === "limpar" ? t("Apaga só esta data. Se o dia tem escala fixa, ele volta ao horário fixo.")
                         : t("Vale só nesta semana. Nas outras semanas continua a escala fixa."));
   }
   function localSempre() {
     var linha = g("d-local-sempre-linha"); if (!linha) return;
-    linha.hidden = !(g("d-fixar").checked && modo() === "trabalho" && g("d-local") && g("d-local").value);
+    linha.hidden = !(rep() !== "nao" && modo() === "trabalho" && g("d-local") && g("d-local").value);
   }
-  g("d-fixar").addEventListener("change", function () { explicar(); localSempre(); });
+  g("d-repeticao").addEventListener("change", function () { explicar(); localSempre(); });
   if (g("d-local")) g("d-local").addEventListener("change", localSempre);
   function ajustar() {
     explicar();
@@ -285,7 +305,7 @@
       g("d-obs").value = d.obs || ""; g("d-repetir").value = "dia"; g("d-intervalo").value = d.intervalo; g("d-saidaint").value = d.saidaint || "";
       if (g("d-local")) g("d-local").value = d.local || "";
       if (g("d-local-sempre")) g("d-local-sempre").checked = d.localfixo === "1";
-      g("d-fixar").checked = true;
+      g("d-repeticao").value = "semana";
       if (g("d-janela")) { g("d-janela").hidden = d.janela !== "1"; g("d-pedido").checked = false; }
       dlg.querySelector("input[value=" + d.modo + "]").checked = true;
       ajustar(); dlg.showModal();

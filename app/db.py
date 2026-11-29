@@ -754,6 +754,27 @@ class EscalaFixa(Base):
     obs: Mapped[str] = mapped_column(String(200), default="")
 
 
+class EscalaMensal(Base):
+    """Repetição uma vez por mês: o que o funcionário faz na Nª semana do mês, num dia da semana
+    (ex.: toda 2ª terça-feira). Vale por cima da escala fixa semanal naquele dia.
+    semana_mes: 1 a 4 = primeira a quarta; 5 = a última do mês."""
+    __tablename__ = "escala_mensal"
+    __table_args__ = (UniqueConstraint("usuario_id", "dia_semana", "semana_mes"),)
+    id: Mapped[int] = mapped_column(primary_key=True)
+    empresa_id: Mapped[int] = mapped_column(ForeignKey("empresas.id"), index=True)
+    usuario_id: Mapped[int] = mapped_column(ForeignKey("usuarios.id"), index=True)
+    dia_semana: Mapped[int] = mapped_column(Integer)  # 0 = segunda
+    semana_mes: Mapped[int] = mapped_column(Integer)
+    inicio: Mapped[str] = mapped_column(String(5), default="")
+    fim: Mapped[str] = mapped_column(String(5), default="")
+    folga: Mapped[bool] = mapped_column(Boolean, default=False)
+    intervalo_min: Mapped[int] = mapped_column(Integer, default=0)
+    intervalo_inicio: Mapped[str] = mapped_column(String(5), default="")
+    local_id: Mapped[int | None] = mapped_column(ForeignKey("locais.id"), nullable=True)
+    so_principal: Mapped[bool] = mapped_column(Boolean, default=False)
+    obs: Mapped[str] = mapped_column(String(200), default="")
+
+
 class Batida(Base):
     __tablename__ = "batidas"
     id: Mapped[int] = mapped_column(primary_key=True)
