@@ -182,6 +182,19 @@ def main():
     assert "Messenger do Facebook" in pedidos[-1]["system"]
     assert "[HUMANO]" not in enviados[-1][1]["message"]["text"]
 
+    # conversa com a caixa de entrada da Meta: a mensagem chega "em espera"; entra no CRM, o robô assume e responde
+    instagram.perfil = lambda igsid: {"username": "hotel.mar", "name": "Hotel Mar"}
+    roteiro.append("Oi! Para hotel funciona muito bem. [TESTE]")
+    espera = aviso("instagram", IG, "7002", "Tenho um hotel e quero saber mais", "s1")
+    ent = espera["entry"][0]
+    ent["standby"] = ent.pop("messaging")
+    n = len(enviados)
+    postar(meta, espera)
+    assert [u.rsplit("/", 1)[-1] for u, _ in enviados[n:]] == ["take_thread_control", "messages"], enviados[n:]
+    with SessionLocal() as db:
+        ld = db.scalar(select(Lead).where(Lead.instagram_id == "7002"))
+        assert ld and tipos(ld.id) == ["instagram", "direct_robo"]
+
     # eco da automação (ESCALA) para quem ainda não é lead: ignorado
     postar(meta, aviso("instagram", IG, "9999", "Oi! Aqui é o Eney", "e1", eco=True))
     with SessionLocal() as db:

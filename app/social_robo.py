@@ -124,6 +124,21 @@ def enviar(para: str, texto: str) -> tuple[str, str]:
         return "", str(e)
 
 
+def assumir_conversa(para: str) -> None:
+    """Pega o controle da conversa (protocolo de passagem da Meta) quando ela está com a caixa de entrada da Meta."""
+    tk = token_pagina()
+    if not tk:
+        return
+    base = "https://graph.instagram.com/v21.0" if tk.startswith("IG") else "https://graph.facebook.com/v21.0"
+    try:
+        r = httpx.post(f"{base}/me/take_thread_control", params={"access_token": tk}, timeout=15,
+                       json={"recipient": {"id": para}, "metadata": "robo do Data Worke"})
+        if r.status_code != 200:
+            log.warning("Robô do direct: não assumiu a conversa (HTTP %s): %s", r.status_code, r.text[:300])
+    except httpx.HTTPError as e:
+        log.warning("Robô do direct: erro ao assumir a conversa: %s", e)
+
+
 def nosso_eco(para: str, texto: str) -> bool:
     """O eco é de uma resposta que o próprio robô acabou de mandar?"""
     agora = time.time()
@@ -155,8 +170,9 @@ def _extra(canal: str) -> str:
             .replace("{zap}", zap))
 
 
-def responder(lead_id: int) -> None:
-    """Responde a última mensagem do lead no direct/Messenger, se for a vez do robô."""
+def responder(lead_id: int, assumir: bool = False) -> None:
+    """Responde a última mensagem do lead no direct/Messenger, se for a vez do robô. assumir: a mensagem veio
+    "em espera" (a conversa está com a caixa de entrada da Meta); pega o controle antes de responder."""
     from . import whatsapp_robo
     with SessionLocal() as db:
         if not ligado(db) or not envia():
@@ -196,6 +212,8 @@ def responder(lead_id: int) -> None:
             db.commit()
             return   # chegou mensagem nova enquanto o Claude pensava: a próxima chamada responde por tudo
         corpo = "\n\n".join(x for x in (texto, dados.get("link", "")) if x)
+        if corpo and assumir:
+            assumir_conversa(ld.instagram_id)
         if corpo:
             mid, erro = enviar(ld.instagram_id, corpo)
             if erro:

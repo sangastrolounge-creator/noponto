@@ -91,7 +91,11 @@ def mensagens(dados: dict) -> list[dict]:
     canal = "instagram" if dados.get("object") == "instagram" else "messenger"
     for ent in dados.get("entry") or []:
         conta = str(ent.get("id", ""))
-        for ev in ent.get("messaging") or []:
+        log.info("Webhook %s: %s", canal, ", ".join(f"{k}={len(v) if isinstance(v, list) else 1}"
+                                                     for k, v in ent.items() if k not in ("id", "time")) or "vazio")
+        # "standby": a conversa está com outro app (a caixa de entrada da Meta, depois de uma automação dela)
+        eventos = [(ev, False) for ev in ent.get("messaging") or []] + [(ev, True) for ev in ent.get("standby") or []]
+        for ev, espera in eventos:
             msg = ev.get("message") or {}
             remetente = str((ev.get("sender") or {}).get("id", ""))
             destino = str((ev.get("recipient") or {}).get("id", ""))
@@ -104,7 +108,7 @@ def mensagens(dados: dict) -> list[dict]:
                 texto = "[enviou um anexo]"
             if texto:
                 saida.append({"de": pessoa[:40], "mid": str(msg.get("mid", ""))[:120], "texto": texto[:TEXTO_MAX],
-                              "canal": canal, "eco": eco})
+                              "canal": canal, "eco": eco, "espera": espera})
     return saida
 
 
@@ -197,10 +201,10 @@ def processar(msgs: list[dict]) -> None:
             db.add(LeadAtividade(lead_id=ld.id, tipo="instagram" if insta else "messenger", texto=m["texto"],
                                  ref=m["mid"], criado_em=agora))
             ld.atualizado_em = agora
-            if ld.id not in responder:
-                responder.append(ld.id)
+            if ld.id not in [x for x, _ in responder]:
+                responder.append((ld.id, bool(m.get("espera"))))
         db.commit()
         if not social_robo.ligado(db):
             responder = []
-    for lid in responder:
-        social_robo.responder(lid)
+    for lid, espera in responder:
+        social_robo.responder(lid, assumir=espera)
