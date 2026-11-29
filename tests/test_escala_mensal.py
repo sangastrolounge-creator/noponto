@@ -79,13 +79,13 @@ def main():
         assert [(x.dia_semana, x.semana_mes, x.folga) for x in rs] == [(1, 2, True)]
     assert "toda 2ª terça-feira do mês" in g.get("/painel/historico").text
 
-    # último sábado do mês: 10:00–14:00 (sem escala semanal nesse dia)
+    # 4º sábado do mês (28/11): 10:00–14:00 (sem escala semanal nesse dia)
     g.post("/painel/escala/turno", data={"csrf": tg, "usuario_id": ana, "data": "2026-11-28", "modo": "trabalho",
                                          "inicio": "10:00", "fim": "14:00", "intervalo": "0", "repeticao": "mes"})
     for d in ("2026-12-21", "2026-12-28"):
         g.get(f"/painel/escala?semana={d}")
     assert turno(ana, date(2026, 11, 28)) == "10:00-14:00"
-    assert turno(ana, date(2026, 12, 26)) == "10:00-14:00"           # último sábado de dezembro
+    assert turno(ana, date(2026, 12, 26)) == "10:00-14:00"           # 4º sábado de dezembro
     assert turno(ana, date(2026, 12, 19)) is None
 
     # "Limpar" com a repetição mensal tira a regra: a 2ª terça volta à escala da semana
@@ -94,7 +94,7 @@ def main():
     g.get("/painel/escala?semana=2027-01-11")
     assert turno(ana, date(2027, 1, 12)) == "08:00-16:00"
     with SessionLocal() as db:
-        assert [(x.dia_semana, x.semana_mes) for x in db.scalars(select(EscalaMensal))] == [(5, 5)]
+        assert [(x.dia_semana, x.semana_mes) for x in db.scalars(select(EscalaMensal))] == [(5, 4)]
 
     # a janela mostra a opção (o texto "toda Nª ..." é montado na tela pela data clicada)
     t = g.get("/painel/escala").text
