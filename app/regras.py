@@ -12,7 +12,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from . import db as banco
-from .db import (PASTA_FOTOS, Alerta, Aparelho, Ausencia, Batida, Empresa, EscalaFixa, Historico, Local,
+from .db import (PASTA_FOTOS, Alerta, Aparelho, Ausencia, Batida, Empresa, EscalaFixa, EscalaMensal, Historico, Local,
                  Tarefa, TarefaFeita, Totem, Turno, Usuario)
 
 VALIDA = Batida.anulada.is_(False)  # batida anulada não conta em lugar nenhum
@@ -132,6 +132,34 @@ def copiar_para(destino, origem):
     destino.intervalo_inicio = origem.intervalo_inicio
 
 
+DIAS_EXTENSO = ["segunda-feira", "terça-feira", "quarta-feira", "quinta-feira", "sexta-feira", "sábado",
+                "domingo"]
+
+
+def semana_do_mes(d: date) -> int:
+    """1 a 4 para a primeira a quarta ocorrência do dia da semana no mês; 5 para a quinta (a última)."""
+    return min(5, (d.day - 1) // 7 + 1)
+
+
+def bate_mensal(r, d: date) -> bool:
+    """A regra mensal vale nesta data? (5 = a última ocorrência do dia da semana no mês)"""
+    if r.dia_semana != d.weekday():
+        return False
+    if r.semana_mes == 5:
+        return (d + timedelta(days=7)).month != d.month
+    return semana_do_mes(d) == r.semana_mes
+
+
+def nome_mensal(dia_semana: int, semana_mes: int) -> str:
+    """"toda 2ª terça-feira do mês", "todo último sábado do mês"."""
+    masc = dia_semana >= 5
+    if semana_mes == 5:
+        ordem = "último" if masc else "última"
+    else:
+        ordem = f"{semana_mes}{'º' if masc else 'ª'}"
+    return f"{'todo' if masc else 'toda'} {ordem} {DIAS_EXTENSO[dia_semana]} do mês"
+
+
 def gerar_da_fixa(db: Session, e: Empresa, ini: date, fim: date) -> int:
     """Cria os turnos que faltam entre as datas, a partir da escala fixa. Nunca mexe no
     passado nem em dia que já tem turno (exceção marcada pelo gestor)."""
@@ -141,7 +169,10 @@ def gerar_da_fixa(db: Session, e: Empresa, ini: date, fim: date) -> int:
     fixas = list(db.scalars(select(EscalaFixa).join(Usuario, Usuario.id == EscalaFixa.usuario_id)
                             .where(EscalaFixa.empresa_id == e.id, Usuario.ativo.is_(True),
                                    Usuario.na_escala.is_(True))))
-    if not fixas:
+    mensais = list(db.scalars(select(EscalaMensal).join(Usuario, Usuario.id == EscalaMensal.usuario_id)
+                              .where(EscalaMensal.empresa_id == e.id, Usuario.ativo.is_(True),
+                                     Usuario.na_escala.is_(True))))
+    if not fixas and not mensais:
         return 0
     ultimo = dict(db.execute(select(Usuario.id, Usuario.desligado_em).where(
         Usuario.empresa_id == e.id, Usuario.desligado_em.is_not(None))).all())
@@ -149,10 +180,16 @@ def gerar_da_fixa(db: Session, e: Empresa, ini: date, fim: date) -> int:
         Turno.empresa_id == e.id, Turno.data.between(ini, fim)))}
     n, d = 0, ini
     while d <= fim:
-        for r in fixas:
-            if (r.dia_semana == d.weekday() and (r.usuario_id, d) not in ja
-                    and not (ultimo.get(r.usuario_id) and d > ultimo[r.usuario_id])):
-                t = Turno(empresa_id=e.id, usuario_id=r.usuario_id, data=d, fixa=True)
+        regra = {}
+        for r in fixas:                      # toda semana
+            if r.dia_semana == d.weekday():
+                regra[r.usuario_id] = r
+        for r in mensais:                    # uma vez por mês: vale por cima da semanal
+            if bate_mensal(r, d):
+                regra[r.usuario_id] = r
+        for uid, r in regra.items():
+            if (uid, d) not in ja and not (ultimo.get(uid) and d > ultimo[uid]):
+                t = Turno(empresa_id=e.id, usuario_id=uid, data=d, fixa=True)
                 copiar_para(t, r)
                 db.add(t)
                 n += 1
@@ -170,6 +207,16 @@ def limpar_futuros(db: Session, usuario_ids: list[int], depois_de: date, dias_se
             Turno.usuario_id.in_(usuario_ids), Turno.data > depois_de,
             Turno.id.not_in(com_batida))):
         if t.data.weekday() in dias_semana:
+            db.delete(t)
+
+
+def limpar_futuros_mensal(db: Session, usuario_id: int, depois_de: date, dia_semana: int, semana_mes: int):
+    """Apaga os turnos futuros (sem batida) das datas que a regra mensal pega, para serem recriados."""
+    com_batida = select(Batida.turno_id).where(Batida.turno_id.is_not(None))
+    r = EscalaMensal(dia_semana=dia_semana, semana_mes=semana_mes)
+    for t in db.scalars(select(Turno).where(Turno.usuario_id == usuario_id, Turno.data > depois_de,
+                                            Turno.id.not_in(com_batida))):
+        if bate_mensal(r, t.data):
             db.delete(t)
 
 

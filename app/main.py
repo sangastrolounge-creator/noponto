@@ -646,13 +646,20 @@ def escala_turno(request: Request, usuario_id: int = Form(...), data: str = Form
                  modo: str = Form("trabalho"), inicio: str = Form(""), fim: str = Form(""),
                  repetir: str = Form("dia"), obs: str = Form(""), intervalo: str = Form(""),
                  local_id: str = Form(""), fixar: str = Form(""), local_sempre: str = Form(""),
-                 intervalo_inicio: str = Form(""), a_pedido: str = Form(""),
+                 intervalo_inicio: str = Form(""), a_pedido: str = Form(""), repeticao: str = Form(""),
                  u: Usuario = Depends(gestor_logado), db: Session = Depends(get_db)):
     f = da_empresa(db, Usuario, usuario_id, u)
-    fixo = bool(fixar)  # vale para toda semana daqui em diante (escala fixa)
+    # repetição: "semana" = toda semana (escala fixa); "mes" = uma vez por mês, na mesma semana do mês
+    # (ex.: toda 2ª terça); "nao" = só agora. Sem o campo, vale o antigo "fixar".
+    if repeticao not in ("semana", "mes", "nao"):
+        repeticao = "semana" if fixar else "nao"
+    fixo = repeticao == "semana"
+    mensal = repeticao == "mes"
     d = data_iso(data, None)
     if not d:
         return ir("/painel/escala")
+    if mensal:
+        repetir = "dia"   # a regra mensal é de um dia da semana só
     pausa = int(intervalo) if intervalo.strip().isdigit() else 0
     local = da_empresa(db, banco.Local, int(local_id), u) if local_id.isdigit() else None
     na_matriz = local_id == "principal"
@@ -713,7 +720,7 @@ def escala_turno(request: Request, usuario_id: int = Form(...), data: str = Form
         t.local_id = local.id if local and not t.folga else None
         t.so_principal = na_matriz and not t.folga
         t.obs = obs.strip()[:200]
-        t.fixa = fixo and local_na_fixa   # local avulso: o dia fica diferente da escala fixa
+        t.fixa = (fixo or mensal) and local_na_fixa   # local avulso: o dia fica diferente da escala fixa
         if antes_fw.get(dia) != rp.escala_justa._valor(t):
             t.confirmado_em, t.lembrou_conf = None, False   # mudou: precisa confirmar de novo
     if fixo:
@@ -741,6 +748,31 @@ def escala_turno(request: Request, usuario_id: int = Form(...), data: str = Form
                          f"{f.nome}: " + ", ".join(regras.DIAS_SEMANA[dia.weekday()] for dia in alvo)
                          + (" sem escala" if modo == "limpar" else " folga" if modo == "folga"
                             else f" {inicio}–{fim}") + ", toda semana.")
+    if mensal and not (fechado and d <= fechado) and not (trava and d <= trava):
+        sm = regras.semana_do_mes(d)
+        r = db.scalar(select(banco.EscalaMensal).where(
+            banco.EscalaMensal.usuario_id == f.id, banco.EscalaMensal.dia_semana == d.weekday(),
+            banco.EscalaMensal.semana_mes == sm))
+        if modo == "limpar":
+            if r:
+                db.delete(r)
+        else:
+            if not r:
+                r = banco.EscalaMensal(empresa_id=u.empresa_id, usuario_id=f.id, dia_semana=d.weekday(),
+                                       semana_mes=sm)
+                db.add(r)
+            r.folga = modo == "folga"
+            r.inicio, r.fim = ("", "") if r.folga else (inicio, fim)
+            r.intervalo_min = 0 if r.folga else pausa
+            r.intervalo_inicio = saida_int
+            r.local_id = local.id if local and not r.folga and local_na_fixa else None
+            r.so_principal = na_matriz and not r.folga and local_na_fixa
+            r.obs = obs.strip()[:200]
+        regras.limpar_futuros_mensal(db, f.id, d, d.weekday(), sm)
+        regras.registrar(db, u.empresa_id, u.nome, "escala mensal alterada",
+                         f"{f.nome}: {regras.nome_mensal(d.weekday(), sm)}"
+                         + (" sem a regra mensal" if modo == "limpar" else ", folga" if modo == "folga"
+                            else f", {inicio}–{fim}") + ".")
     db.flush()
     premios = []
     if u.empresa.pais == "US":   # Fair Workweek: mudança em escala publicada dentro do prazo

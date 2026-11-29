@@ -20,7 +20,7 @@ from sqlalchemy.orm import Session
 from . import regras
 from .core import avisar, da_empresa, exigir_csrf, gestor_logado, ir
 from .db import (Ajuste, AjusteBanco, Alerta, Aparelho, Ausencia, AvaliacaoTurno, Batida, DadosRH,
-                 DescansoDia, Disponibilidade, EscalaFixa, FechamentoLinha, FeriasAjuste, FolhaItem,
+                 DescansoDia, Disponibilidade, EscalaFixa, EscalaMensal, FechamentoLinha, FeriasAjuste, FolhaItem,
                  FuncaoUsuario, Historico, LeituraMensagem, Mensagem, MotivoAjuste, MovimentoPTO,
                  Oferta, PremioEscala, PushSub, RespostaTurno, Sobreaviso, Tarefa, TarefaFeita, Turno,
                  Usuario, get_db)
@@ -75,6 +75,7 @@ def _tirar_da_escala(db: Session, f: Usuario, depois_de: date):
     db.execute(delete(Turno).where(Turno.usuario_id == f.id, Turno.data > depois_de,
                                    Turno.id.not_in(com_batida)))
     db.execute(delete(EscalaFixa).where(EscalaFixa.usuario_id == f.id))
+    db.execute(delete(EscalaMensal).where(EscalaMensal.usuario_id == f.id))
 
 
 def _bloquear_acesso(db: Session, f: Usuario):
@@ -168,7 +169,7 @@ def desfazer(request: Request, fid: int, u: Usuario = Depends(gestor_logado),
 
 def _apagar_pessoais(db: Session, f: Usuario) -> None:
     """O que é só da pessoa e a lei não manda guardar (vale para os dois tipos de exclusão)."""
-    for m in (EscalaFixa, TarefaFeita, Alerta, Aparelho, PushSub, FuncaoUsuario,
+    for m in (EscalaFixa, EscalaMensal, TarefaFeita, Alerta, Aparelho, PushSub, FuncaoUsuario,
               Disponibilidade, AvaliacaoTurno, LeituraMensagem, RespostaTurno):
         db.execute(delete(m).where(m.usuario_id == f.id))
     db.execute(update(Tarefa).where(Tarefa.usuario_id == f.id).values(usuario_id=None))
@@ -242,7 +243,7 @@ def banco_agora():
 
 def apagar_cadastro(db: Session, f: Usuario) -> None:
     """Apaga o cadastro e tudo o que é só dele. Use só para quem não tem registros a guardar."""
-    for m in (Turno, EscalaFixa, TarefaFeita, Alerta, Aparelho, PushSub, FuncaoUsuario,
+    for m in (Turno, EscalaFixa, EscalaMensal, TarefaFeita, Alerta, Aparelho, PushSub, FuncaoUsuario,
               Disponibilidade, AvaliacaoTurno, LeituraMensagem, RespostaTurno, DadosRH) + GUARDADOS_EUA:
         db.execute(delete(m).where(m.usuario_id == f.id))
     db.execute(update(Tarefa).where(Tarefa.usuario_id == f.id).values(usuario_id=None))

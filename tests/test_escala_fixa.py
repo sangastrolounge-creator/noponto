@@ -73,7 +73,9 @@ def main():
     ana = novo()
     posta(ana, f"/convite/{convite}", csrf(ana, f"/convite/{convite}"), senha="senha123")
     ta = csrf(ana, "/app")
-    assert 'name="fixar" value="1" id="d-fixar" checked' in g.get("/painel/escala").text
+    t_esc = g.get("/painel/escala").text
+    assert 'name="repeticao" id="d-repeticao"' in t_esc and '<option value="semana">' in t_esc
+    assert '<option value="mes" id="d-rep-mes">' in t_esc
 
     # ---- segunda a sexta, toda semana: vale nesta semana e nas seguintes, sem copiar
     posta(g, "/painel/escala/turno", tg, usuario_id=ids["Ana"], data=dia(2).isoformat(),
