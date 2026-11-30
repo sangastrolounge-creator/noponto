@@ -483,6 +483,7 @@ class Usuario(Base):
     email: Mapped[str | None] = mapped_column(String(200), unique=True, nullable=True)
     celular: Mapped[str | None] = mapped_column(String(20), unique=True, nullable=True)
     senha_hash: Mapped[str | None] = mapped_column(String(200), nullable=True)
+    sessao_versao: Mapped[int] = mapped_column(Integer, default=0)  # muda ao trocar a senha: derruba os outros aparelhos
     google_sub: Mapped[str | None] = mapped_column(String(64), nullable=True, index=True)
     papel: Mapped[str] = mapped_column(String(12), default="funcionario")  # gestor | funcionario
     na_escala: Mapped[bool] = mapped_column(Boolean, default=True)  # aparece na escala e bate ponto
@@ -1452,6 +1453,7 @@ COLUNAS_NOVAS = [
     ("empresas", "banco_meses", "INTEGER NOT NULL DEFAULT 6"),
     ("empresas", "norma_coletiva", "BOOLEAN NOT NULL DEFAULT 0"),
     ("empresas", "folha_conferencia", "BOOLEAN NOT NULL DEFAULT 1"),
+    ("usuarios", "sessao_versao", "INTEGER NOT NULL DEFAULT 0"),
     ("fechamento_linhas", "aceite_codigo", "VARCHAR(64) NOT NULL DEFAULT ''"),
     ("fechamento_linhas", "aceite_aparelho", "VARCHAR(200) NOT NULL DEFAULT ''"),
     ("fechamento_linhas", "contestacao_dia", "DATE"),

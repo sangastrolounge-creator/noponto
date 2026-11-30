@@ -15,8 +15,8 @@ from sqlalchemy.orm import Session
 
 from . import db as banco
 from . import email_envio, legal, regras
-from .core import (avisar, conferir_senha, dentro_do_limite, exigir_csrf, ir, plataforma, render,
-                   usuario_logado)
+from .core import (avisar, conferir_senha, dentro_do_limite, entrar_sessao, exigir_csrf, gerar_hash, ir,
+                   plataforma, render, usuario_logado)
 from .db import Alerta, Aparelho, PushSub, Usuario, get_db
 
 rota = APIRouter()
@@ -27,6 +27,44 @@ PRAZO_DIAS = 15
 @rota.get("/conta")
 def conta(request: Request, u: Usuario = Depends(usuario_logado)):
     return render(request, "conta.html", u=u, e=u.empresa, aba="conta", prazo=PRAZO_DIAS)
+
+
+SENHA_MIN = 6
+
+
+@rota.post("/conta/senha", dependencies=CSRF)
+def trocar_senha(request: Request, atual: str = Form(""), nova: str = Form(""), nova2: str = Form(""),
+                 u: Usuario = Depends(usuario_logado), db: Session = Depends(get_db)):
+    """Troca (ou cria, para quem entra só com o Google) a senha. Os outros aparelhos saem da conta."""
+    volta = ir("/conta#senha")
+    if not dentro_do_limite(f"trocar-senha:{u.id}", 5, 600):
+        avisar(request, "Muitas tentativas. Aguarde alguns minutos.", "erro")
+        return volta
+    if u.senha_hash and not conferir_senha(atual, u.senha_hash):
+        avisar(request, "A senha atual está incorreta. Nada foi alterado.", "erro")
+        return volta
+    if len(nova) < SENHA_MIN:
+        avisar(request, f"A senha nova precisa ter pelo menos {SENHA_MIN} caracteres.", "erro")
+        return volta
+    if nova != nova2:
+        avisar(request, "As duas senhas novas não são iguais.", "erro")
+        return volta
+    if u.senha_hash and conferir_senha(nova, u.senha_hash):
+        avisar(request, "A senha nova é igual à atual. Escolha outra.", "erro")
+        return volta
+    criou = not u.senha_hash
+    u.senha_hash = gerar_hash(nova)
+    u.redefinir_hash, u.redefinir_ate = None, None
+    u.sessao_versao = (u.sessao_versao or 0) + 1
+    regras.registrar(db, u.empresa_id, u.nome, "senha criada" if criou else "senha alterada",
+                     f"{u.nome} criou uma senha em Minha conta." if criou else
+                     f"{u.nome} alterou a senha em Minha conta.",
+                     usuario_id=u.id)
+    db.commit()
+    entrar_sessao(request, u)        # este aparelho continua; os outros saem na próxima ação
+    avisar(request, "Senha criada. Agora você também pode entrar com e-mail e senha." if criou else
+           "Senha alterada. Os outros aparelhos em que você estava conectado saíram da conta.")
+    return volta
 
 
 @rota.post("/conta/excluir", dependencies=CSRF)

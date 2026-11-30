@@ -10,6 +10,26 @@
   <p class="pequeno" style="margin:12px 0 0"><a href="/privacy">{{ _('Política de Privacidade') }}</a> · <a href="/terms">{{ _('Termos de Uso') }}</a></p>
 </section>
 
+<section class="cartao" id="senha">
+  <h2>{{ _('Alterar senha') if u.senha_hash else _('Criar senha') }}</h2>
+  {% if not u.senha_hash %}<p class="suave pequeno">{{ _('Você entra com o Google. Crie uma senha para entrar também com o seu e-mail.') }}</p>{% endif %}
+  <form method="post" action="/conta/senha" style="max-width:420px">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    {% if u.email %}<input type="text" name="usuario" value="{{ u.email }}" autocomplete="username" hidden>{% endif %}
+    {% if u.senha_hash %}
+    <div class="campo"><label for="senha-atual">{{ _('Senha atual') }}</label>
+      <input id="senha-atual" type="password" name="atual" autocomplete="current-password" required></div>
+    {% endif %}
+    <div class="campo"><label for="senha-nova">{{ _('Senha nova') }}</label>
+      <input id="senha-nova" type="password" name="nova" autocomplete="new-password" minlength="6" required>
+      <div class="ajuda">{{ _('Pelo menos 6 caracteres.') }}</div></div>
+    <div class="campo"><label for="senha-nova2">{{ _('Repita a senha nova') }}</label>
+      <input id="senha-nova2" type="password" name="nova2" autocomplete="new-password" minlength="6" required></div>
+    <button class="botao" type="submit">{{ _('Salvar a senha nova') if u.senha_hash else _('Criar senha') }}</button>
+    {% if u.senha_hash %}<p class="ajuda">{{ _('Ao trocar a senha, você continua conectado neste aparelho e sai da conta nos outros.') }}</p>{% endif %}
+  </form>
+</section>
+
 <section class="cartao" id="excluir">
   <h2>{{ _('Excluir minha conta') }}</h2>
   {% if u.dono %}
@@ -31,7 +51,7 @@
     <label class="marcar campo"><input type="checkbox" name="confirmo" value="1" required> {{ _('Entendi o que acontece e quero excluir a minha conta.') }}</label>
     <button class="botao perigo" type="submit" style="margin-top:12px">{{ _('Pedir o encerramento da conta da empresa') if u.dono else _('Excluir minha conta') }}</button>
   </form>
-  {% if not u.senha_hash %}<p class="ajuda">{{ _('Você entra com o Google e não tem senha. Crie uma em “Esqueci a senha” na tela de entrada, ou escreva para o suporte.') }}</p>{% endif %}
+  {% if not u.senha_hash %}<p class="ajuda">{{ _('Você entra com o Google e não tem senha. Crie uma acima, em “Criar senha”, para poder confirmar.') }}</p>{% endif %}
   {% endif %}
 </section>
 {% endblock %}

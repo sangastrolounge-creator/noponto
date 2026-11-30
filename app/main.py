@@ -29,7 +29,7 @@ from .paises import alterdata  # noqa: E402
 from . import (ajuda, banco_horas, folha_aceite, relogio_coletor, convite_whatsapp, social_robo, apuracao, empresa_teste, ponto_whatsapp, relogio_afd, asaas, caixa, instagram, whatsapp, cobranca, conta, crm, rastreio, desligamento, lojas, vendedor, facial, logo_empresa, fase2, fase3, i18n, master, pagamento, push, regras,
                vendas, avisos_master, custos, email_envio, extra, ficha, gerentes, menu, mural,
                ponto_problemas, trocas, disponibilidade, avaliacao, relatorios, legal, salario_minimo, escala_justa, menores, conformidade, triagem, confirmacao, importar, perguntas, cerca, ferias, apropriacao, calendario, dashboard, faturamento, paises, fotos_equipe)
-from .core import (APP_NOME, AQUI, CADASTRO_ABERTO, COOKIE_SECURE, HORA_RE,
+from .core import (entrar_sessao, APP_NOME, AQUI, CADASTRO_ABERTO, COOKIE_SECURE, HORA_RE,
                    SECRET_KEY, Redirecionar, app_ios, destino_inicial, avisar, base_url, celular_limpo,
                    da_empresa, data_iso, ir,
                    celular_valido, conferir_senha, dentro_do_limite,
@@ -364,7 +364,7 @@ def cadastro(request: Request, tarefas_bg: BackgroundTasks, empresa: str = Form(
     db.commit()
     crescimento.ao_criar_empresa(request, db, u, cupom, bool(contador))
     tarefas_bg.add_task(avisos_master.nova_empresa, u.empresa_id)
-    request.session["uid"] = u.id
+    entrar_sessao(request, u)
     avisar(request, "Conta criada. Responda 7 perguntas rápidas e deixamos tudo pronto.")
     return ir("/painel/comecar")
 
@@ -415,7 +415,7 @@ def entrar(request: Request, login: str = Form(""), senha: str = Form(""),
         return render(request, "entrar.html", 403, login=login,
                       erro="Esta conta está bloqueada. Fale com o suporte.")
     request.session.pop("master_uid", None)
-    request.session["uid"] = u.id
+    entrar_sessao(request, u)
     return ir(destino_inicial(u))
 
 
@@ -450,7 +450,7 @@ def convite(request: Request, token: str, senha: str = Form(""), consentimento: 
         u.consentimento_em = banco.agora()
     legal.registrar_aceite(u)
     db.commit()
-    request.session["uid"] = u.id
+    entrar_sessao(request, u)
     return ir(destino_inicial(u))
 
 

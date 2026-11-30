@@ -13,7 +13,7 @@ from sqlalchemy.orm import Session
 
 from . import avisos_master, legal, master
 from . import db as banco
-from .core import (admin_logado, avisar, base_url, destino_inicial, dentro_do_limite, exigir_csrf, google_credenciais,
+from .core import (entrar_sessao, admin_logado, avisar, base_url, destino_inicial, dentro_do_limite, exigir_csrf, google_credenciais,
                    google_ligado, ip, ir, plataforma, plataforma_mudou, render)
 from .db import Config, Plataforma, Usuario, get_db
 
@@ -236,7 +236,7 @@ def google_volta(request: Request, code: str = "", state: str = "", error: str =
             u.google_sub = sub
             db.commit()
         request.session.pop("master_uid", None)
-        request.session["uid"] = u.id
+        entrar_sessao(request, u)
         return ir(destino_inicial(u))
     # Ninguém com este e-mail: segue para criar a conta da empresa (se o cadastro estiver aberto).
     if not plataforma()["cadastro_aberto"]:
@@ -279,6 +279,6 @@ def cadastro_google(request: Request, tarefas_bg: BackgroundTasks, empresa: str 
     crescimento.ao_criar_empresa(request, db, u, cupom, bool(contador))
     request.session.pop("google_novo", None)
     tarefas_bg.add_task(avisos_master.nova_empresa, u.empresa_id)
-    request.session["uid"] = u.id
+    entrar_sessao(request, u)
     avisar(request, "Conta criada. Responda 7 perguntas rápidas e deixamos tudo pronto.")
     return ir("/painel/comecar")
