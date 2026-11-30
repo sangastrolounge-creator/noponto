@@ -347,6 +347,8 @@ class Empresa(Base):
     lng: Mapped[float | None] = mapped_column(Float, nullable=True)
     raio_m: Mapped[int] = mapped_column(Integer, default=150)
     bloquear_fora: Mapped[bool] = mapped_column(Boolean, default=True)
+    # Conferência pela internet do local (rede_wifi.py): "" desligada | "wifi" só pelo Wi-Fi | "wifi_gps" Wi-Fi ou GPS
+    rede_modo: Mapped[str] = mapped_column(String(12), default="")
     # Ponto só no local de lotação de cada pessoa (o da ficha: principal ou uma filial), salvo quando o
     # dia da escala aponta outro local. Desligado, vale qualquer endereço cadastrado da empresa.
     ponto_na_lotacao: Mapped[bool] = mapped_column(Boolean, default=True)
@@ -714,6 +716,24 @@ class Totem(Base):
     local: Mapped[Local | None] = relationship()
 
 
+class RedeWifi(Base):
+    """Internet de um local (o IP público do Wi-Fi). Com a conferência por rede ligada, o ponto pelo celular
+    vale quando chega por uma rede aprovada (rede_wifi.py). aprovada=False: vista num ponto dentro da área,
+    esperando o gestor aprovar (o IP da operadora mudou, por exemplo)."""
+    __tablename__ = "redes_wifi"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    empresa_id: Mapped[int] = mapped_column(ForeignKey("empresas.id"), index=True)
+    local_id: Mapped[int | None] = mapped_column(ForeignKey("locais.id"), nullable=True)  # None = principal
+    nome: Mapped[str] = mapped_column(String(60), default="")
+    rede: Mapped[str] = mapped_column(String(64))       # IPv4 exato ou prefixo IPv6 /64
+    aprovada: Mapped[bool] = mapped_column(Boolean, default=True)
+    descartada: Mapped[bool] = mapped_column(Boolean, default=False)   # sugestão que o gestor recusou
+    pessoas: Mapped[str] = mapped_column(String(300), default="")      # ids de quem bateu por ela (sugestão)
+    criado_em: Mapped[datetime] = mapped_column(DateTime, default=agora)
+    criado_por: Mapped[str] = mapped_column(String(120), default="")
+    visto_em: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+
+
 class RelogioColetor(Base):
     """Programa coletor instalado num computador da empresa: busca as marcações de um relógio de ponto
     físico (Control iD iDClass) pela rede local e manda ao Data Worke (relogio_coletor.py)."""
@@ -837,6 +857,8 @@ class Batida(Base):
     facial: Mapped[str] = mapped_column(String(10), default="")
     facial_dist: Mapped[float | None] = mapped_column(Float, nullable=True)
     motivo_fora: Mapped[str] = mapped_column(String(200), default="")  # por que bateu fora da área
+    rede: Mapped[str] = mapped_column(String(60), default="")  # Wi-Fi do local que validou (rede_wifi.py)
+    ip: Mapped[str] = mapped_column(String(45), default="")    # com a conferência por rede ligada
     usuario: Mapped[Usuario] = relationship()
 
 
@@ -1495,6 +1517,9 @@ COLUNAS_NOVAS = [
     ("empresas", "alterdata", "TEXT NOT NULL DEFAULT ''"),
     ("empresas", "dominio", "TEXT NOT NULL DEFAULT ''"),
     ("empresas", "mastermaq", "TEXT NOT NULL DEFAULT ''"),
+    ("empresas", "rede_modo", "VARCHAR(12) NOT NULL DEFAULT ''"),
+    ("batidas", "rede", "VARCHAR(60) NOT NULL DEFAULT ''"),
+    ("batidas", "ip", "VARCHAR(45) NOT NULL DEFAULT ''"),
     ("empresas", "asaas_cliente_id", "VARCHAR(40) NOT NULL DEFAULT ''"),
     ("empresas", "asaas_assinatura_id", "VARCHAR(40) NOT NULL DEFAULT ''"),
     ("pagamentos", "plano_id", "INTEGER"),

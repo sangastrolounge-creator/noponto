@@ -11,7 +11,8 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from . import db as banco
-from . import i18n, push, regras
+from . import i18n, push, regras, rede_wifi
+from .core import ip as core_ip
 from .core import (COOKIE_SECURE, avisar, base_url, conferir_senha, da_empresa,
                    dentro_do_limite, exigir_csrf, gerar_hash, gestor_logado, ir, limite_locais, render,
                    usuario_logado)
@@ -76,7 +77,9 @@ def locais(request: Request, u: Usuario = Depends(gestor_logado), db: Session = 
     return render(request, "painel_locais.html", u=u, e=u.empresa, aba="locais",
                   locais=locais_da(db, u.empresa_id, so_ativos=False), totens=totens,
                   link_totem=request.session.pop("totem_link", None),
-                  limite_totens=limite_totens(db, u.empresa))
+                  limite_totens=limite_totens(db, u.empresa),
+                  redes=rede_wifi.da_tela(db, u.empresa),
+                  minha_rede=rede_wifi.mostrar(rede_wifi.normalizar(core_ip(request)) or ""))
 
 
 def _ler_local(request: Request, nome: str, lat: str, lng: str, raio_m: str):
