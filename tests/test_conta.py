@@ -64,6 +64,49 @@ def main():
     assert "/excluir-conta" in novo().get("/privacy").text
     assert 'href="/conta"' in ana.get("/app").text and 'href="/conta"' in g.get("/painel").text
 
+    # ---- trocar a senha em Minha conta
+    g2 = novo()     # o mesmo gestor conectado em outro aparelho
+    g2.post("/entrar", data={"csrf": csrf(g2, "/entrar"), "login": "gil@bar.com", "senha": "segredo1"})
+    assert g2.get("/painel").status_code == 200
+    tela = g.get("/conta").text
+    assert "Alterar senha" in tela and 'name="atual"' in tela
+    tg = csrf(g, "/conta")
+    g.post("/conta/senha", data={"csrf": tg, "atual": "errada", "nova": "novasenha1", "nova2": "novasenha1"})
+    assert "senha atual está incorreta" in flash(g, "/conta")
+    g.post("/conta/senha", data={"csrf": tg, "atual": "segredo1", "nova": "123", "nova2": "123"})
+    assert "pelo menos 6 caracteres" in flash(g, "/conta")
+    g.post("/conta/senha", data={"csrf": tg, "atual": "segredo1", "nova": "novasenha1", "nova2": "outra1234"})
+    assert "não são iguais" in flash(g, "/conta")
+    g.post("/conta/senha", data={"csrf": tg, "atual": "segredo1", "nova": "segredo1", "nova2": "segredo1"})
+    assert "igual à atual" in flash(g, "/conta")
+    g.post("/conta/senha", data={"csrf": tg, "atual": "segredo1", "nova": "novasenha1", "nova2": "novasenha1"})
+    assert "Senha alterada" in flash(g, "/conta")
+    assert g.get("/painel").status_code == 200                       # este aparelho continua
+    assert g2.get("/painel").headers["location"] == "/entrar"        # o outro saiu
+    assert "senha foi alterada" in flash(g2, "/entrar")
+    c = novo()
+    c.post("/entrar", data={"csrf": csrf(c, "/entrar"), "login": "gil@bar.com", "senha": "segredo1"})
+    assert c.get("/painel").status_code != 200                       # a senha antiga não vale mais
+    c.post("/entrar", data={"csrf": csrf(c, "/entrar"), "login": "gil@bar.com", "senha": "novasenha1"})
+    assert c.get("/painel").status_code == 200                       # a nova vale
+    assert "senha alterada" in g.get("/painel/historico").text
+    tg = csrf(g, "/conta")
+    g.post("/conta/senha", data={"csrf": tg, "atual": "novasenha1", "nova": "segredo1", "nova2": "segredo1"})
+    assert "Senha alterada" in flash(g, "/conta")
+    # quem entra só com o Google cria uma senha, sem pedir a atual
+    g.post("/painel/equipe", data={"csrf": csrf(g, "/painel/equipe"), "nome": "Caio Reis", "celular": "98999990003"})
+    caio = entra_convite("Caio Reis")
+    with SessionLocal() as db:
+        db.scalar(select(Usuario).where(Usuario.nome == "Caio Reis")).senha_hash = None
+        db.commit()
+    tela = caio.get("/conta").text
+    assert "Criar senha" in tela and 'name="atual"' not in tela
+    caio.post("/conta/senha", data={"csrf": csrf(caio, "/conta"), "nova": "caio12345", "nova2": "caio12345"})
+    assert "Senha criada" in flash(caio, "/conta")
+    with SessionLocal() as db:
+        from app.core import conferir_senha
+        assert conferir_senha("caio12345", db.scalar(select(Usuario).where(Usuario.nome == "Caio Reis")).senha_hash)
+
     # ---- Ana (sem registros): senha errada não apaga; certa apaga o cadastro inteiro
     ta = csrf(ana, "/conta")
     assert "Excluir minha conta" in ana.get("/conta").text

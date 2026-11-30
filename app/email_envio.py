@@ -182,6 +182,7 @@ def redefinir(request: Request, token: str, senha: str = Form(""), senha2: str =
         return render(request, "redefinir.html", 400, u=u, token=token, erro=erro)
     u.senha_hash, u.redefinir_hash, u.redefinir_ate = gerar_hash(senha), None, None
     u.convite_token = None
+    u.sessao_versao = (u.sessao_versao or 0) + 1   # quem estava conectado com a senha antiga sai
     regras.registrar(db, u.empresa_id, u.nome, "senha redefinida", f"{u.nome} criou uma senha nova pelo e-mail.")
     db.commit()
     avisar(request, "Senha nova criada. Entre com o seu e-mail e a senha nova.")

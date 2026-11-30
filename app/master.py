@@ -11,7 +11,7 @@ from sqlalchemy.orm import Session
 
 from . import asaas, paises
 from . import db as banco
-from .core import (SITUACOES, Redirecionar, admin_logado, avisar, base_url, celular_limpo,
+from .core import (entrar_sessao, SITUACOES, Redirecionar, admin_logado, avisar, base_url, celular_limpo,
                    dinheiro, email_valido, exigir_csrf, funcionarios_ativos, gerar_hash,
                    ir, ler_centavos, limite_funcionarios, plataforma,
                    plataforma_mudou, render, situacao)
@@ -336,7 +336,7 @@ def empresa_entrar(empresa_id: int, request: Request, u: Usuario = Depends(admin
         return ir(f"/master/empresas/{empresa_id}")
     if alvo.id != u.empresa_id:
         request.session["master_uid"] = u.id
-        request.session["uid"] = dono.id
+        entrar_sessao(request, dono)
     return ir("/painel")
 
 
@@ -347,7 +347,7 @@ def voltar_ao_master(request: Request, db: Session = Depends(get_db)):
     if not m or "suporte" not in m.areas_master:
         request.session.clear()
         return ir("/entrar")
-    request.session["uid"] = m.id
+    entrar_sessao(request, m)
     return ir("/master")
 
 

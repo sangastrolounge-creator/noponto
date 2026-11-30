@@ -454,11 +454,21 @@ def render(request: Request, nome: str, status_code: int = 200, **ctx):
     return templates.TemplateResponse(request, nome, tudo, status_code=status_code)
 
 
+def entrar_sessao(request: Request, u: Usuario) -> None:
+    """Abre a sessão de login. A versão acompanha a senha: trocar a senha encerra os outros aparelhos."""
+    request.session["uid"] = u.id
+    request.session["sv"] = u.sessao_versao or 0
+
+
 def usuario_logado(request: Request, db: Session = Depends(get_db)) -> Usuario:
     uid = request.session.get("uid")
     u = db.get(Usuario, uid) if uid else None
     if not u or not u.ativo or u.conta_excluida_em:
         request.session.pop("uid", None)
+        raise Redirecionar("/entrar")
+    if request.session.get("sv", 0) != (u.sessao_versao or 0) and not request.session.get("master_uid"):
+        request.session.pop("uid", None)
+        avisar(request, "A sua senha foi alterada. Entre de novo com a senha nova.", "erro")
         raise Redirecionar("/entrar")
     if not u.empresa.ativo:  # empresa bloqueada pelo master: ninguém entra
         request.session.pop("uid", None)
