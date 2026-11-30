@@ -110,7 +110,7 @@ def verificar(db: Session, e, u) -> dict:
     resultado = paises.regras_de(e).apurar(db, e, ini, fim)
     acima = []
     for r in resultado:
-        if (r["u"].classificacao or "clt") == "pj":
+        if (r["u"].classificacao or "clt") in ("pj", "art8"):
             continue
         for d in r["dias"]:
             if d["extra"] > LIMITE_EXTRA_DIA:
@@ -142,6 +142,8 @@ def verificar(db: Session, e, u) -> dict:
     lim_txt = " e ".join(dict.fromkeys(ec141.fmt_limite(x) for x in limites))
     for f in empregados:
         for bloco, limite in zip((dias[:7], dias[7:]), limites):
+            if (f.classificacao or "") == "art8":
+                break
             total = sum(regras.minutos_turno(turnos[(f.id, d)]) for d in bloco if (f.id, d) in turnos)
             if total > limite:
                 semana44.append(f"{f.nome}, semana de {bloco[0]:%d/%m}: {regras.fmt_min(total)} (limite {regras.fmt_min(limite)})")
@@ -167,7 +169,7 @@ def verificar(db: Session, e, u) -> dict:
             trabalho = [d for d in bloco if (f.id, d) in turnos and not turnos[(f.id, d)].folga]
             if len(trabalho) > 5 and bloco[-1] >= ec141.INICIO - timedelta(days=60):
                 seis.append(f"{f.nome}, semana de {bloco[0]:%d/%m}: {len(trabalho)} dias de trabalho")
-        for d in dias:
+        for d in dias if (f.classificacao or "") != "art8" else []:
             t, maximo = turnos.get((f.id, d)), ec141.jornada_dia_max(d)
             if maximo and t and not t.folga and regras.minutos_turno(t) > maximo:
                 longos.append(f"{f.nome}, {d:%d/%m}: {regras.fmt_min(regras.minutos_turno(t))} (máximo {regras.fmt_min(maximo)})")
@@ -190,6 +192,42 @@ def verificar(db: Session, e, u) -> dict:
                                if e.norma_coletiva else
                                "Sem convenção ou acordo coletivo, o turno vai até 8h24 até 15/12/2027 (liminar do STF) e até 8 horas depois. O que passar é hora extra.",
                                longos[:12], ("Abrir a escala", "/painel/escala")))
+
+    # 4c. domingo: o repouso coincide com o domingo pelo menos 1 vez a cada 3 semanas (Lei 10.101/2000,
+    # art. 6º, comércio); a EC 141 manda um dos 2 repousos ser "preferencialmente" no domingo
+    domingos = [d for d in [dias[0] - timedelta(days=1)] + dias if d.weekday() == 6][-3:]
+    sem_domingo = [f.nome for f in clt_
+                   if len(domingos) == 3 and all((f.id, d) in turnos and not turnos[(f.id, d)].folga for d in domingos)]
+    if sem_domingo:
+        itens.append(_item("domingo", "Folga no domingo", "atencao",
+                           f"Escalados nos 3 últimos domingos ({domingos[0]:%d/%m} a {domingos[-1]:%d/%m}). No comércio, a folga cai no domingo pelo menos 1 vez a cada 3 semanas (Lei 10.101/2000, art. 6º); a convenção coletiva pode trazer regra própria. Para mulheres, o TST tem aplicado o revezamento quinzenal (CLT, art. 386).",
+                           sem_domingo[:12], ("Abrir a escala", "/painel/escala")))
+
+    # 4d. EC 141, art. 8º: quem fica fora do controle de jornada precisa cumprir o salário mínimo da regra
+    from .calculo_folha import TABELAS_PADRAO
+    piso_art8 = round(TABELAS_PADRAO["inss"][-1][0] * 2.5)
+    art8 = [f for f in equipe if (f.classificacao or "") == "art8"]
+    if art8 and ver_pag:
+        baixos = [f for f in art8 if (f.salario_centavos or 0) < piso_art8]
+        itens.append(_item("art8", "Sem controle de jornada (EC 141, art. 8º)", "problema" if baixos else "ok",
+                           (f"{len(baixos)} pessoa(s) marcadas sem controle de jornada ganham menos que 2,5 vezes o teto do INSS ({salario_minimo.dinheiro(piso_art8)}): voltam às regras de jornada e ponto."
+                            if baixos else
+                            f"{len(art8)} pessoa(s) sem controle de jornada, com salário acima de 2,5 vezes o teto do INSS. Confira o diploma de nível superior na ficha; as 2 folgas continuam valendo."),
+                           [f"{f.nome}: {salario_minimo.dinheiro(f.salario_centavos or 0)}" for f in baixos][:12],
+                           ("Corrigir na ficha", "/painel/equipe") if baixos else None))
+
+    # 4e. 12x36 e tempo parcial: a EC 141 não trata deles; a 12x36 passa de 40 h em 16/12/2027
+    doze = sorted({f.nome for f in clt_ for d in dias
+                   if (f.id, d) in turnos and regras.minutos_turno(turnos[(f.id, d)]) >= 11 * 60})
+    parcial = [f.nome for f in clt_ if f.jornada_mensal and f.jornada_mensal <= 150]
+    if doze:
+        itens.append(_item("12x36", "Escala 12x36", "info",
+                           "A 12x36 dá em média 42 horas por semana. A EC 141 não trata dela: a partir de 16/12/2027 o limite é 40 horas, e a escala vai precisar de convenção ou acordo coletivo que a ampare, ou de ajuste.",
+                           doze[:12]))
+    if parcial:
+        itens.append(_item("parcial", "Tempo parcial", "info",
+                           "Jornada de até 30 horas (CLT, art. 58-A). Com a semana cheia caindo para 40 horas, há discussão sobre recompor o salário de quem é de tempo parcial; acompanhe com o contador.",
+                           parcial[:12]))
 
     # 5. férias (CLT arts. 130, 134, 137)
     if pode(u, "ausencias"):

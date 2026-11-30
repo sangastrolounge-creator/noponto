@@ -149,7 +149,7 @@ def sugestoes(db: Session, e, d: date, inicio: str, fim: str, cargo: str = "") -
             motivos.append("passa do limite de menor")
             pontos += 200
         total = horas.get(u.id, 0) + dur
-        prestador = (u.classificacao or "") == "pj" or (u.classificacao or "").startswith("1099") or u.isento
+        prestador = (u.classificacao or "") in ("pj", "art8") or (u.classificacao or "").startswith("1099") or u.isento
         extra = 0 if prestador else max(0, total - rp.semana_limite_min(d))
         if extra:
             motivos.append(f"{regras.fmt_min(extra)} de hora extra")

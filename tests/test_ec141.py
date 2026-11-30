@@ -165,8 +165,41 @@ def central():
         it = itens()
         assert it["folgas"]["situacao"] == "atencao" and it["dia"]["situacao"] == "atencao"
 
+        # domingo: escalada nos 3 últimos domingos; 12x36 e tempo parcial: só informação
+        for d in (date(2026, 12, 20), date(2026, 12, 27), date(2027, 1, 3)):
+            db.add(Turno(empresa_id=e.id, usuario_id=bia.id, data=d, inicio="08:00", fim="14:00"))
+        db.add(Turno(empresa_id=e.id, usuario_id=bia.id, data=date(2026, 12, 30), inicio="07:00", fim="19:00"))
+        bia.jornada_mensal = 150
+        db.commit()
+        it = itens()
+        assert it["domingo"]["situacao"] == "atencao" and it["domingo"]["detalhes"] == ["Bia Reis"], it["domingo"]
+        assert it["12x36"]["situacao"] == "info" and it["parcial"]["detalhes"] == ["Bia Reis"]
+
+        # art. 8º: fora do controle de jornada só com salário de 2,5 vezes o teto do INSS
+        bia.classificacao, bia.salario_centavos = "art8", 1500000
+        db.commit()
+        it = itens()
+        assert it["art8"]["situacao"] == "problema" and it["art8"]["detalhes"] == ["Bia Reis: R$ 15.000,00"], it["art8"]
+        assert "dia" not in it                       # sem limite do dia para quem está fora do controle
+        assert it["folgas"]["situacao"] == "atencao"   # as 2 folgas continuam valendo
+        bia.salario_centavos = 2500000
+        db.commit()
+        assert itens()["art8"]["situacao"] == "ok"
+        # e não tem falta nem extra: dias de escala sem batida não viram falta
+        r = [x for x in apuracao.apurar(db, e, date(2026, 12, 21), date(2026, 12, 27)) if x["u"].id == bia.id][0]
+        assert r["faltas"] == 0 and r["extra_normal"] == 0 and r["debito"] == 0, (r["faltas"], r["extra_normal"])
+
+
+def empresa_de_teste():
+    """A empresa de testes já segue a EC 141: 5x2 e 8h24 por dia."""
+    from app.paises import teste_dados
+    for nome, _f, _s, _sal, _c, ini, fim, folgas, _p, _g in teste_dados.EQUIPE:
+        t = N(folga=False, inicio=ini, fim=fim, intervalo_min=60, data=date(2026, 12, 21))
+        assert len(folgas) == 2 and regras.minutos_turno(t) == 504, (nome, ini, fim, folgas)
+
 
 def main():
+    empresa_de_teste()
     regras_por_data()
     apuracao_semanal()
     central()

@@ -954,6 +954,7 @@ span.disp-aviso { color: var(--erro-solido); font-weight: 600; }
 .conf-cabeca h3 { margin: 0 0 2px; font-size: 1rem; } .conf-cabeca p { margin: 0; color: var(--suave); font-size: .92rem; }
 .conf-selo { width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; color: #fff; font-weight: 800; flex: none; background: var(--ok-solido); }
 .conf-selo.atencao { background: var(--alerta-solido); } .conf-selo.problema { background: var(--erro-solido); }
+.conf-item.info { border-left-color: var(--azul-solido); } .conf-selo.info { background: var(--azul-solido); }
 .conf-detalhes { margin: 8px 0 0 40px; } .conf-detalhes ul { margin: 6px 0 0; padding-left: 18px; font-size: .9rem; }
 /* configuração guiada */
 .tri { max-width: 760px; margin: 0 auto; }

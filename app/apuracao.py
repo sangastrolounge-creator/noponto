@@ -239,7 +239,9 @@ def apurar(db: Session, e: Empresa, ini: date, fim: date, usuario_id: int | None
                 tot["noturno"] += noturno
             previsto = regras.minutos_turno(t) if trabalha else 0
             falta = False
-            if trabalha and not bats and regras.intervalo(t)[1] < agora_l:
+            # EC 141, art. 8º: fora das regras de jornada e do controle de ponto (sem extra, atraso nem falta)
+            sem_controle = (u.classificacao or "") == "art8"
+            if trabalha and not bats and regras.intervalo(t)[1] < agora_l and not sem_controle:
                 falta = True
             # Turno de hoje que ainda não acabou (ou de um dia que ainda vai chegar), sem batida:
             # não é atraso nem falta ainda. Fica sem saldo até o turno terminar.
@@ -248,7 +250,7 @@ def apurar(db: Session, e: Empresa, ini: date, fim: date, usuario_id: int | None
             suspensao = bool(aus and aus.tipo == "suspensao" and t and not t.folga and not feriado)
             if suspensao:
                 previsto, falta = regras.minutos_turno(t), True
-            dif = 0 if (falta or andamento or incompleto or sem_escala or pendente) else trabalhado - previsto
+            dif = 0 if (falta or andamento or incompleto or sem_escala or pendente or sem_controle) else trabalhado - previsto
             if sem_escala and not andamento:
                 obs.append("trabalhou sem escala: defina o dia na Escala")
                 tot["sem_escala"] += 1
@@ -371,7 +373,7 @@ def excesso_semanal(db: Session, e: Empresa, u: Usuario, dias: list[dict], ini: 
     semana termina. A semana que ainda não terminou espera o domingo. Prestador e estagiário não
     entram."""
     from . import ec141
-    if (u.classificacao or "clt") in ("pj", "estagio") or not dias:
+    if (u.classificacao or "clt") in ("pj", "estagio", "art8") or not dias:
         return
     por_dia = {x["dia"]: x for x in dias}
     segunda = ini - timedelta(days=ini.weekday())

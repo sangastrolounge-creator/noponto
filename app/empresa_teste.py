@@ -1,7 +1,7 @@
 """Empresa de testes: um restaurante fictício "já funcionando", para testar o sistema como cliente.
 
 - 20 colaboradores fictícios (nomes, funções, salários, fotos ilustradas em app/empresa_teste_fotos/), em
-  5 setores, com escala 6x1 (administrativo de segunda a sexta), um bar com turno noturno.
+  5 setores, com escala 5x2 (EC 141: 2 folgas e 8h24 por dia), um bar com turno noturno.
 - Ponto batido do primeiro dia do mês anterior até agora, com atrasos, horas extras, faltas, atestado e
   uma saída esquecida, sempre iguais (as variações saem de um sorteio com semente fixa).
 - O mês anterior fechado (a maioria já assinou a folha); o mês atual em aberto.
