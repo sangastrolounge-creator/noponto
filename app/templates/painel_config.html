@@ -89,6 +89,8 @@
           <div class="ajuda">{{ _('A CLT pede 1 hora (art. 71). A convenção ou o acordo coletivo pode reduzir até 30 minutos. O tempo de intervalo que faltar no dia é pago com 50% a mais, como indenização (art. 71, §4º).') }}</div></div>
         <label class="marcar campo"><input type="checkbox" name="intervalo_obrigatorio" value="1" {{ 'checked' if e.intervalo_obrigatorio }}>
           <span>{{ _('O funcionário precisa bater o intervalo') }}<br><span class="ajuda">{{ _('Saída ao parar e entrada ao voltar. Quem trabalhar mais de 6 horas direto gera um aviso para você e fica marcado na folha como “intervalo não batido”.') }}</span></span></label>
+        <label class="marcar campo"><input type="checkbox" name="norma_coletiva" value="1" {{ 'checked' if e.norma_coletiva }}>
+          <span>{{ _('Tenho convenção ou acordo coletivo com regime de compensação (EC 141)') }}<br><span class="ajuda">{{ _('A partir de 16/12/2026 a semana tem 2 folgas e o dia tem até 8 horas (8h24 até 15/12/2027, pela liminar do STF). Só a convenção ou o acordo coletivo pode trocar isso por folgas na média do mês ou um dia mais longo. Marque só se a sua tiver essa cláusula: a Central de conformidade deixa de tratar esses pontos como problema.') }}</span></span></label>
         <label class="marcar campo"><input type="checkbox" name="dsr_faltas" value="1" {{ 'checked' if e.dsr_faltas }}>
           <span>{{ _('Descontar o DSR na semana com falta') }}<br><span class="ajuda">{{ _('Quem falta sem justificativa perde o descanso semanal remunerado daquela semana. Atestado e falta abonada não contam.') }}</span></span></label>
         <label class="marcar campo"><input type="checkbox" name="dsr_extras" value="1" {{ 'checked' if e.dsr_extras }}>

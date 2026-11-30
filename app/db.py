@@ -362,6 +362,9 @@ class Empresa(Base):
     controle: Mapped[str] = mapped_column(String(8), default="banco")  # banco | extra
     # Prazo para compensar o banco (CLT art. 59): 6 meses (acordo individual), 12 (coletivo) ou 1 (no mês).
     banco_meses: Mapped[int] = mapped_column(Integer, default=6)
+    # EC 141, art. 7º, § 2º: convenção ou acordo coletivo com regime compensatório (folgas na média,
+    # jornada do dia ampliada). Sem ele, valem 2 folgas em cada semana e o limite do dia.
+    norma_coletiva: Mapped[bool] = mapped_column(Boolean, default=False)
     intervalo_padrao_min: Mapped[int] = mapped_column(Integer, default=60)
     # Desconta o intervalo de quem trabalhou mais de 6 h e não bateu a saída para o intervalo.
     intervalo_auto: Mapped[bool] = mapped_column(Boolean, default=True)
@@ -1415,6 +1418,7 @@ COLUNAS_NOVAS = [
     ("batidas", "anulada_em", "DATETIME"),
     ("empresas", "controle", "VARCHAR(8) NOT NULL DEFAULT 'banco'"),
     ("empresas", "banco_meses", "INTEGER NOT NULL DEFAULT 6"),
+    ("empresas", "norma_coletiva", "BOOLEAN NOT NULL DEFAULT 0"),
     ("empresas", "intervalo_padrao_min", "INTEGER NOT NULL DEFAULT 60"),
     ("empresas", "intervalo_auto", "BOOLEAN NOT NULL DEFAULT 1"),
     ("empresas", "tolerancia_dia_min", "INTEGER NOT NULL DEFAULT 10"),

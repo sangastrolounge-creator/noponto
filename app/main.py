@@ -1280,6 +1280,7 @@ def config_salvar(request: Request, nome: str = Form(""), endereco: str = Form("
                   bloquear_fora: str = Form(""), ponto_na_lotacao: str = Form(""), exigir_foto: str = Form(""),
                   aparelho_unico: str = Form(""), ponto_whatsapp: str = Form(""), ajuste_dias: str = Form("7"),
                   fotos_dias: str = Form("45"), controle: str = Form("banco"), banco_meses: str = Form(""),
+                  norma_coletiva: str = Form(""),
                   intervalo_padrao_min: str = Form("60"), intervalo_auto: str = Form(""),
                   tolerancia_dia_min: str = Form("10"), pct_extra_normal: str = Form("50"),
                   pct_extra_especial: str = Form("100"), pct_noturno: str = Form("20"),
@@ -1359,6 +1360,7 @@ def config_salvar(request: Request, nome: str = Form(""), endereco: str = Form("
         e.controle = controle if controle in ("banco", "extra") else "banco"
         if banco_meses in ("1", "6", "12"):
             e.banco_meses = int(banco_meses)
+        e.norma_coletiva = bool(norma_coletiva)
         e.intervalo_padrao_min, e.tolerancia_dia_min = int(ip_), int(td)
         e.intervalo_auto = bool(intervalo_auto)
         e.pct_extra_normal, e.pct_extra_especial, e.pct_noturno = int(pn), int(pe), int(pnot)

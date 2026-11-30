@@ -81,14 +81,20 @@ def aviso_extra(db: Session, e: Empresa, o: Oferta, u: Usuario) -> dict:
     ini = paises.regras_de(e).inicio_semana(e, o.data)
     fim = ini + timedelta(days=6)
     regras.gerar_da_fixa(db, e, ini, fim)
-    ja = sum(regras.minutos_turno(t) for t in db.scalars(select(Turno).where(
-        Turno.usuario_id == u.id, Turno.data.between(ini, fim))))
+    da_semana = list(db.scalars(select(Turno).where(Turno.usuario_id == u.id, Turno.data.between(ini, fim))))
+    ja = sum(regras.minutos_turno(t) for t in da_semana)
     total = ja + minutos(o)
     limite = paises.regras_de(e).semana_limite_min(o.data)
+    aviso = {}
     if total > limite:
-        return {"nome": u.primeiro_nome, "total": regras.fmt_min(total),
-                "extra": regras.fmt_min(total - limite), "limite": ec141.fmt_limite(limite)}
-    return {}
+        aviso = {"nome": u.primeiro_nome, "total": regras.fmt_min(total),
+                 "extra": regras.fmt_min(total - limite), "limite": ec141.fmt_limite(limite)}
+    # EC 141 (Brasil, a partir de 16/12/2026): 2 folgas na semana; com o turno, ficariam 6 dias de trabalho?
+    if (e.pais or "BR") != "US" and o.data >= ec141.INICIO and not e.norma_coletiva:
+        dias = {t.data for t in da_semana if not t.folga and t.data != o.data} | {o.data}
+        if len(dias) > 5:
+            aviso.update(nome=u.primeiro_nome, dias=len(dias))
+    return aviso
 
 
 def aplicar(db: Session, e: Empresa, o: Oferta, autor: str) -> str | None:
