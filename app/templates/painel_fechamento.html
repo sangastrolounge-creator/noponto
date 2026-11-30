@@ -108,6 +108,7 @@
         <a class="botao mini claro" href="/painel/fechamento/{{ f.id }}/planilha.csv">{{ _('Planilha para o contador') }}</a>
         {% if alterdata_cfg(e).empresa %}<a class="botao mini claro" href="/painel/fechamento/{{ f.id }}/alterdata" title="{{ _('Importar no Alterdata: Folha → Lançamento por Funcionário → Importar') }}">{{ _('Arquivo do Alterdata') }}</a>{% endif %}
         {% if dominio_cfg(e).empresa %}<a class="botao mini claro" href="/painel/fechamento/{{ f.id }}/dominio" title="{{ _('Importar na Domínio Folha: Utilitários → Importação → de Arquivo Texto → de Lançamentos') }}">{{ _('Arquivo da Domínio') }}</a>{% endif %}
+        {% if mastermaq_ok(e) %}<a class="botao mini claro" href="/painel/fechamento/{{ f.id }}/mastermaq" title="{{ _('Importar no MasterFolha: Outros → Importação, Modelo 1') }}">{{ _('Arquivo da Mastermaq') }}</a>{% endif %}
         {% if e.contador_email %}<form method="post" action="/painel/fechamento/{{ f.id }}/enviar-contador" class="inline">
           <input type="hidden" name="csrf" value="{{ csrf }}">
           <button class="botao mini" type="submit" title="{{ e.contador_email }}">{{ _('Enviar ao contador') }}</button>

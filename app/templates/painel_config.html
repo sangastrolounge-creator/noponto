@@ -250,6 +250,27 @@
   <button class="botao" type="submit">{{ _('Salvar') }}</button>
 </form>
 
+{% set mm = mastermaq_cfg(e) %}
+<form method="post" action="/painel/config/mastermaq" class="cartao" id="mastermaq">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <h2>{{ _('Exportar para a Mastermaq') }}</h2>
+  <p class="suave pequeno">{{ _('Se o seu contador usa o MasterFolha ou o NG Folha da Mastermaq, o Fechamento gera o arquivo PONTO.TXT com as faltas e horas de cada funcionário, pronto para importar em Outros → Importação, leiaute Modelo 1. Peça ao contador os códigos abaixo; deixe em branco o que não for usado.') }}</p>
+  <div class="linha-form" style="grid-template-columns:repeat(auto-fit,minmax(180px,1fr))">
+    <div><label for="mm-filial">{{ _('Filial no MasterFolha') }}</label><input type="text" id="mm-filial" name="filial" inputmode="numeric" maxlength="2" value="{{ mm.filial }}" placeholder="00"></div>
+    <div><label for="mm-unidade">{{ _('Horas em') }}</label><select id="mm-unidade" name="unidade">
+      <option value="decimal" {{ 'selected' if mm.unidade == 'decimal' }}>{{ _('Horas decimais (1h30 = 1,50)') }}</option>
+      <option value="hhmm" {{ 'selected' if mm.unidade == 'hhmm' }}>{{ _('Horas e minutos (1h30 = 1,30)') }}</option></select></div>
+  </div>
+  <h3 style="margin:14px 0 6px">{{ _('Código do evento de cada item') }}</h3>
+  <div class="linha-form" style="grid-template-columns:repeat(auto-fit,minmax(220px,1fr))">
+    {% for chave, (campo, nome, tipo) in mastermaq_eventos.items() %}
+    <div><label for="mm-{{ chave }}">{{ nome|traduz }}</label><input type="text" id="mm-{{ chave }}" name="ev_{{ chave }}" inputmode="numeric" maxlength="3" value="{{ mm.eventos[chave] }}" placeholder="000"></div>
+    {% endfor %}
+  </div>
+  <p class="ajuda">{{ _('O MasterFolha acha cada funcionário pelo código dele, que vai no campo Matrícula da ficha. Faltas e DSR vão em dias; o resto em horas. A filial 00 é a matriz. Na primeira vez, importe junto com o contador e confira um funcionário.') }}</p>
+  <button class="botao" type="submit">{{ _('Salvar') }}</button>
+</form>
+
 <form method="post" action="/painel/config/faturamento" class="cartao" id="faturamento">
   <input type="hidden" name="csrf" value="{{ csrf }}">
   <h2>{{ _('Faturamento e CMO') }}</h2>

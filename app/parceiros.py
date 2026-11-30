@@ -406,6 +406,27 @@ async def config_dominio(request: Request, u: Usuario = Depends(gestor_logado), 
     return ir("/painel/config#dominio")
 
 
+@rota.post("/painel/config/mastermaq", dependencies=CSRF)
+async def config_mastermaq(request: Request, u: Usuario = Depends(gestor_logado), db: Session = Depends(get_db)):
+    """Eventos do MasterFolha (Mastermaq) para gerar o PONTO.TXT do fechamento."""
+    import json
+
+    from .paises import mastermaq
+    form = await request.form()
+    cfg, erro = mastermaq.limpar(form.get("filial", ""), form.get("unidade", ""),
+                                 {k: form.get(f"ev_{k}", "") for k in mastermaq.EVENTOS})
+    if erro:
+        avisar(request, erro, "erro")
+        return ir("/painel/config#mastermaq")
+    e = u.empresa
+    e.mastermaq = json.dumps(cfg, ensure_ascii=False) if any(cfg["eventos"].values()) else ""
+    regras.registrar(db, e.id, u.nome, "contador", "Eventos do MasterFolha salvos." if e.mastermaq
+                     else "Eventos do MasterFolha removidos.")
+    db.commit()
+    avisar(request, "Eventos do MasterFolha salvos." if e.mastermaq else "Eventos do MasterFolha removidos.")
+    return ir("/painel/config#mastermaq")
+
+
 def contador_da_empresa(db: Session, e: Empresa) -> Parceiro | None:
     return db.get(Parceiro, e.parceiro_id) if e.parceiro_id else None
 

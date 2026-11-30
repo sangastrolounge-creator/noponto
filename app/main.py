@@ -27,6 +27,7 @@ from . import crescimento, entrada, parceiros, rep
 from . import setores as setores_mod
 from .paises import alterdata  # noqa: E402
 from .paises import dominio  # noqa: E402
+from .paises import mastermaq  # noqa: E402
 from . import (ajuda, banco_horas, folha_aceite, relogio_coletor, convite_whatsapp, social_robo, apuracao, empresa_teste, ponto_whatsapp, relogio_afd, asaas, caixa, instagram, whatsapp, cobranca, conta, crm, rastreio, desligamento, lojas, vendedor, facial, logo_empresa, fase2, fase3, i18n, master, pagamento, push, regras,
                vendas, avisos_master, custos, email_envio, extra, ficha, gerentes, menu, mural,
                ponto_problemas, trocas, disponibilidade, avaliacao, relatorios, legal, salario_minimo, escala_justa, menores, conformidade, triagem, confirmacao, importar, perguntas, cerca, ferias, apropriacao, calendario, dashboard, faturamento, paises, fotos_equipe)
@@ -184,6 +185,9 @@ templates.env.globals.update(
     whatsapp_ponto_link=ponto_whatsapp.link,
     alterdata_eventos=alterdata.EVENTOS,
     dominio_cfg=dominio.config,
+    mastermaq_cfg=mastermaq.config,
+    mastermaq_ok=mastermaq.configurado,
+    mastermaq_eventos=mastermaq.EVENTOS,
     caixa_nao_lidos=caixa.nao_lidos,
     origem_resumo=rastreio.resumo,
     local=lambda e, dt, f="%H:%M": regras.para_local(e, dt).strftime(f) if dt else "",

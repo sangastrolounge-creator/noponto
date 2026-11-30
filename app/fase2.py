@@ -404,6 +404,31 @@ def fechamento_dominio(fid: int, request: Request, u: Usuario = Depends(gestor_l
                     headers={"Content-Disposition": f'attachment; filename="{dominio.nome_arquivo(f)}"'})
 
 
+def _mastermaq(db: Session, u: Usuario, f) -> tuple[bytes, list[str]]:
+    from .db import DadosRH
+    from .paises import mastermaq
+    linhas = sorted(f.linhas, key=lambda l: l.usuario.nome.lower())
+    rh = {r.usuario_id: r for r in db.scalars(select(DadosRH).where(DadosRH.empresa_id == u.empresa_id))}
+    return mastermaq.gerar(u.empresa, f, [(l, rh.get(l.usuario_id)) for l in linhas])
+
+
+@rota.get("/painel/fechamento/{fid}/mastermaq")
+def fechamento_mastermaq(fid: int, request: Request, u: Usuario = Depends(gestor_logado),
+                         db: Session = Depends(get_db)):
+    """PONTO.TXT para importar no MasterFolha / NG Folha da Mastermaq (Outros -> Importação, Modelo 1)."""
+    from .paises import mastermaq
+    f = da_empresa(db, Fechamento, fid, u)
+    if not mastermaq.configurado(u.empresa):
+        avisar(request, "Cadastre os eventos do MasterFolha em Configurações → Contador.", "erro")
+        return ir("/painel/config#mastermaq")
+    arquivo, sem_id = _mastermaq(db, u, f)
+    if sem_id:
+        avisar(request, "Ficaram fora do PONTO.TXT, sem código no campo Matrícula: " + ", ".join(sem_id) + ".",
+               "erro")
+    return Response(arquivo, media_type="text/plain; charset=ascii",
+                    headers={"Content-Disposition": f'attachment; filename="{mastermaq.NOME_ARQUIVO}"'})
+
+
 @rota.post("/painel/fechamento/{fid}/enviar-contador", dependencies=CSRF)
 def fechamento_enviar_contador(fid: int, request: Request, tarefas_bg: BackgroundTasks,
                                u: Usuario = Depends(gestor_logado), db: Session = Depends(get_db)):
@@ -455,6 +480,15 @@ def fechamento_enviar_contador(fid: int, request: Request, tarefas_bg: Backgroun
                   + ("horas decimais." if dominio.config(e)["unidade"] == "decimal" else "horas e minutos."))
         if sem_cod:
             texto += "\nSem código de empregado (lançar à mão): " + ", ".join(sem_cod) + "."
+    from .paises import mastermaq
+    if mastermaq.configurado(e):
+        ponto, sem_cod = _mastermaq(db, u, f)
+        anexos.append((mastermaq.NOME_ARQUIVO, ponto, "text/plain"))
+        texto += ("\n\nVai junto o PONTO.TXT para o MasterFolha da Mastermaq (Outros → Importação, Modelo 1): "
+                  "salve na pasta MFolha e importe. Faltas e DSR em dias; horas em "
+                  + ("horas decimais." if mastermaq.config(e)["unidade"] == "decimal" else "horas e minutos."))
+        if sem_cod:
+            texto += "\nSem código de funcionário (lançar à mão): " + ", ".join(sem_cod) + "."
     tarefas_bg.add_task(email_envio.enviar_anexo, e.contador_email,
                         f"Ponto de {f.inicio:%d/%m/%Y} a {f.fim:%d/%m/%Y} — {e.nome}", texto,
                         anexos, u.email or "")
