@@ -13,6 +13,11 @@ COBRANCA = "stripe"
 SEMANA_LIMITE_MIN = 2400   # FLSA: hora extra acima de 40 h na semana de trabalho
 
 
+def semana_limite_min(d=None):
+    """FLSA: 40 h em qualquer data."""
+    return SEMANA_LIMITE_MIN
+
+
 def feriados(ano):
     return apuracao.feriados_nacionais(ano)
 

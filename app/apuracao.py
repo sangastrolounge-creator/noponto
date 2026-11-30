@@ -115,8 +115,8 @@ def ausencias_por_dia(db: Session, e: Empresa, ini: date, fim: date) -> dict:
     return mapa
 
 
-def apurar(db: Session, e: Empresa, ini: date, fim: date, usuario_id: int | None = None
-           ) -> list[dict]:
+def apurar(db: Session, e: Empresa, ini: date, fim: date, usuario_id: int | None = None,
+           semana: bool = True) -> list[dict]:
     """Uma entrada por funcionário, com o dia a dia e os totais do período.
 
     Regras: previsto = duração do turno menos o intervalo (zero em folga, feriado e ausência).
@@ -124,7 +124,8 @@ def apurar(db: Session, e: Empresa, ini: date, fim: date, usuario_id: int | None
     (fica em coluna própria, fora do saldo). Trabalho em dia marcado como Folga ou em feriado
     é extra à parte; trabalho em dia sem escala fica pendente (não vira extra) até o gestor
     definir o dia. Sábado e domingo não têm regra especial: valem pela escala.
-    Entre 22h e 5h é hora noturna: com a hora reduzida, cada 52min30s contam como 1 hora."""
+    Entre 22h e 5h é hora noturna: com a hora reduzida, cada 52min30s contam como 1 hora.
+    A partir de 16/12/2026 (EC 141), o que passa do limite da semana também é extra (excesso_semanal)."""
     agora_l = regras.agora_local(e)
     fim = min(fim, regras.hoje(e))
     filtro_u = [Usuario.empresa_id == e.id]
@@ -312,6 +313,8 @@ def apurar(db: Session, e: Empresa, ini: date, fim: date, usuario_id: int | None
                              sobreaviso=sob, sobreavisos=sobreavisos.get((uid, d), []),
                              motivos=mots))
             d += timedelta(days=1)
+        if semana:
+            excesso_semanal(db, e, u, dias, ini, fim, tot)
         if e.dsr_faltas and semanas_com_falta:
             # Falta sem justificativa (Lei 605/1949, art. 6º): perde a remuneração de TODOS os
             # descansos daquela semana: as folgas da escala (duas na 5x2, EC 141/2026; uma na 6x1)
@@ -347,6 +350,52 @@ def fechar(db: Session, e: Empresa, ini: date, fim: date, autor: str) -> Fechame
                                  "sobreaviso", "saldo_anterior", "saldo_final")}))
     db.add(f)
     return f
+
+
+# ------------------------------------------------------------------ limite da semana (EC 141)
+def horas_normais(x: dict) -> int:
+    """Minutos do dia que contam para o limite da semana: o trabalhado em dia de escala, menos a
+    extra que o dia já tem. Folga, feriado, falta e dia sem escala ficam de fora (já são extra à
+    parte ou ainda estão pendentes)."""
+    if x["especial"] or x["sem_escala"] or x["falta"]:
+        return 0
+    return max(x["trabalhado"] - x["extra"], 0)
+
+
+def excesso_semanal(db: Session, e: Empresa, u: Usuario, dias: list[dict], ini: date, fim: date,
+                    tot: dict) -> None:
+    """Hora extra pelo limite da semana (segunda a domingo), a partir de 16/12/2026 (EC 141).
+
+    Antes disso nada muda. A semana conta inteira, mesmo que comece no período anterior (os dias
+    de antes de `ini` são apurados só para somar); o excesso entra no domingo, no período em que a
+    semana termina. A semana que ainda não terminou espera o domingo. Prestador e estagiário não
+    entram."""
+    from . import ec141
+    if (u.classificacao or "clt") in ("pj", "estagio") or not dias:
+        return
+    por_dia = {x["dia"]: x for x in dias}
+    segunda = ini - timedelta(days=ini.weekday())
+    antes = {}
+    if segunda < ini and segunda + timedelta(days=6) >= ec141.INICIO:
+        r = apurar(db, e, segunda, ini - timedelta(days=1), u.id, semana=False)
+        antes = {x["dia"]: x for x in r[0]["dias"]} if r else {}
+    while segunda <= fim:
+        domingo = segunda + timedelta(days=6)
+        if ec141.INICIO <= domingo <= fim:
+            normais = 0
+            for i in range(7):
+                x = por_dia.get(segunda + timedelta(days=i)) or antes.get(segunda + timedelta(days=i))
+                if x:
+                    normais += horas_normais(x)
+            limite = ec141.limite_da_semana(segunda)
+            excesso = normais - limite
+            if excesso > e.tolerancia_dia_min:
+                x = por_dia[domingo]
+                x["extra"] += excesso
+                x["semana_extra"] = excesso
+                x["obs"].append(f"{regras.fmt_min(excesso)} além de {ec141.fmt_limite(limite)} na semana (EC 141)")
+                tot["extra_normal"] += excesso
+        segunda += timedelta(days=7)
 
 
 # ------------------------------------------------------------------ semana (avisos de escala)

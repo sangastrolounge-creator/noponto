@@ -1,13 +1,16 @@
 """Salário mínimo no Brasil: o mínimo nacional (com data de início) e o piso que a empresa
 informar (piso estadual, piso da categoria na convenção coletiva). Vale o maior.
 
-Os valores são mensais, para a jornada de 220 horas. Para quem tem jornada menor, o mínimo é
-proporcional (mínimo ÷ 220 × jornada mensal da pessoa); para quem recebe por hora, vale o
-mínimo-hora (mínimo ÷ 220).
+Os valores são mensais, para a jornada cheia: 220 horas até 15/12/2026, 210 a partir de 16/12/2026
+e 200 a partir de 16/12/2027 (EC 141). Para quem tem jornada menor, o mínimo é proporcional
+(mínimo ÷ jornada cheia × jornada mensal da pessoa); para quem recebe por hora, vale o mínimo-hora
+(mínimo ÷ jornada cheia).
 
 Fonte: Decreto nº 12.797, de 23/12/2025 (R$ 1.621,00 a partir de 01/01/2026; R$ 7,37 a hora).
 Atualize esta tabela todo ano, quando sair o decreto de janeiro."""
 from datetime import date, timedelta
+
+from . import ec141
 
 ATUALIZADO_EM = date(2026, 11, 19)
 JORNADA_PADRAO = 220
@@ -31,14 +34,14 @@ def cidades_do(estado: str = "") -> list:
 
 
 def minimo(e, d: date, gorjeta: bool = False) -> dict:
-    """Mínimo mensal (220 h) que vale para a empresa no dia `d`: {'centavos', 'fonte', 'hora'}.
+    """Mínimo mensal (jornada cheia) que vale para a empresa no dia `d`: {'centavos', 'fonte', 'hora'}.
     A gorjeta não reduz o mínimo no Brasil (o parâmetro fica por compatibilidade)."""
     nac = _vigente(NACIONAL, d)
     melhor = (nac[1] if nac else 0, "Salário mínimo nacional")
     proprio = e.minimo_proprio_centavos or 0
     if proprio > melhor[0]:
         melhor = (proprio, "Piso informado pela empresa")
-    return {"centavos": melhor[0], "fonte": melhor[1], "hora": round(melhor[0] / JORNADA_PADRAO)}
+    return {"centavos": melhor[0], "fonte": melhor[1], "hora": round(melhor[0] / ec141.divisor(d))}
 
 
 def proxima_mudanca(e, d: date, dias: int = 60) -> dict | None:
@@ -50,8 +53,11 @@ def proxima_mudanca(e, d: date, dias: int = 60) -> dict | None:
     return None
 
 
-def proporcional(m: dict, jornada: int) -> int:
-    return round(m["centavos"] * (jornada or JORNADA_PADRAO) / JORNADA_PADRAO)
+def proporcional(m: dict, jornada: int, d: date | None = None) -> int:
+    """Mínimo de quem tem `jornada` horas no mês. O mínimo é o da jornada cheia da data `d` (220 h,
+    210 h a partir de 16/12/2026, 200 h a partir de 16/12/2027, pela EC 141)."""
+    cheia = ec141.divisor(d) if d else JORNADA_PADRAO
+    return round(m["centavos"] * min(jornada or cheia, cheia) / cheia)
 
 
 def abaixo(db, e, d: date) -> list[dict]:
@@ -71,7 +77,7 @@ def abaixo(db, e, d: date) -> list[dict]:
     for u in sorted(pessoas, key=lambda x: x.nome.lower()):
         if (u.classificacao or "clt") in ("pj", "estagio"):
             continue
-        piso = proporcional(m, u.jornada_mensal)
+        piso = proporcional(m, u.jornada_mensal, d)
         if u.salario_centavos and u.salario_centavos < piso:
             lista.append({"u": u, "funcao": "", "valor": u.salario_centavos, "minimo": piso,
                           "fonte": m["fonte"], "hora": False})

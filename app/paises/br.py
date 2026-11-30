@@ -11,7 +11,14 @@ NOME = "Brasil"
 MOEDA = "BRL"
 IDIOMA = "pt"
 COBRANCA = "asaas"
-SEMANA_LIMITE_MIN = apuracao.SEMANA_CLT_MIN   # acima disso a semana passa a ter hora extra
+SEMANA_LIMITE_MIN = apuracao.SEMANA_CLT_MIN   # 44 h: o limite de hoje; pela data, use semana_limite_min
+
+
+def semana_limite_min(d):
+    """Limite da semana do dia `d`, em minutos: 44 h, 42 h a partir de 16/12/2026 e 40 h a partir
+    de 16/12/2027 (EC 141), proporcional na semana da mudança."""
+    from .. import ec141
+    return ec141.limite_da_semana(apuracao.inicio_semana(None, d))
 
 
 def feriados(ano):

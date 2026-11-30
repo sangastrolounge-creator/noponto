@@ -11,6 +11,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from . import calculo_folha as cf
+from . import ec141
 from . import i18n, regras, revisor, salario_minimo
 from . import db as banco
 from .core import (Redirecionar, admin_logado, avisar, da_empresa, dinheiro, exigir_csrf,
@@ -50,11 +51,14 @@ def recalcular_item(it: FolhaItem, f: FolhaPagamento) -> None:
     fe = f.fechamento
     linha = next((l for l in fe.linhas if l.id == it.linha_id), None)
     t = json.loads(f.tabelas)
-    calc = cf.calcular(it.salario_centavos, it.jornada_mensal, it.dependentes, it.vt_centavos,
+    # EC 141: o divisor do valor da hora acompanha a jornada que vale no fim do período (220 até
+    # 15/12/2026, 210 depois, 200 a partir de 16/12/2027); quem já tem jornada menor fica como está.
+    jornada = ec141.jornada_efetiva(it.jornada_mensal, f.fim)
+    calc = cf.calcular(it.salario_centavos, jornada, it.dependentes, it.vt_centavos,
                        json.loads(it.lancamentos or "[]"), _horas(linha), fe.pct_normal,
                        fe.pct_especial, fe.pct_noturno, f.controle, t)
-    calc["alertas"] = cf.alertas(calc, it.salario_centavos, it.jornada_mensal,
-                                 (f.fim - f.inicio).days + 1, t)
+    calc["alertas"] = cf.alertas(calc, it.salario_centavos, jornada,
+                                 (f.fim - f.inicio).days + 1, t, padrao=ec141.divisor(f.fim))
     it.calculo = json.dumps(calc, ensure_ascii=False)
     for k in ("bruto", "descontos", "liquido", "fgts"):
         setattr(it, k, calc[k])
