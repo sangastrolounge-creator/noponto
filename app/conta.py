@@ -37,7 +37,7 @@ def trocar_senha(request: Request, atual: str = Form(""), nova: str = Form(""), 
                  u: Usuario = Depends(usuario_logado), db: Session = Depends(get_db)):
     """Troca (ou cria, para quem entra só com o Google) a senha. Os outros aparelhos saem da conta."""
     volta = ir("/conta#senha")
-    if not dentro_do_limite(f"trocar-senha:{u.id}", 5, 600):
+    if not dentro_do_limite(f"trocar-senha:{u.id}", 10, 600):
         avisar(request, "Muitas tentativas. Aguarde alguns minutos.", "erro")
         return volta
     if u.senha_hash and not conferir_senha(atual, u.senha_hash):
