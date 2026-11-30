@@ -65,7 +65,7 @@
       {% endfor %}
       </tbody>
     </table></div>
-    <p class="ajuda">{{ _('Jornada mensal: 220 h para 44 h por semana, 200 h para 40 h, 180 h para 36 h. O valor da hora é o salário dividido pela jornada. Vale-transporte: informe quanto a empresa gasta no mês; o desconto é de até 6% do salário. Deixe em branco quem não recebe.') }}</p>
+    <p class="ajuda">{{ _('Jornada mensal: 220 h para 44 h por semana, 200 h para 40 h, 180 h para 36 h. O valor da hora é o salário dividido pela jornada. Vale-transporte: informe quanto a empresa gasta no mês; o desconto é de até 6% do salário. Deixe em branco quem não recebe.') }} {{ _('Pela EC 141, quem tem 220 h passa a ter a hora calculada sobre 210 h a partir de 16/12/2026 e sobre 200 h a partir de 16/12/2027; o sistema faz isso sozinho.') }}</p>
     <button class="botao" type="submit">{{ _('Salvar dados salariais') }}</button>
   </form>
   {% else %}

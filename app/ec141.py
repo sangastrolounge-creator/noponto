@@ -46,3 +46,28 @@ def jornada_efetiva(jornada_mensal: int | None, d: date) -> int:
 def fmt_limite(minutos: int) -> str:
     h, m = divmod(minutos, 60)
     return f"{h}h{m:02d}"
+
+
+def jornada_dia_max(d: date) -> int | None:
+    """Maior turno do dia, em minutos, sem norma coletiva: nenhum limite novo antes de 16/12/2026;
+    8h24 até 15/12/2027 (liminar do STF de 12/11/2026: 42 h em 5 dias) e 8 h depois (art. 7º, XIII)."""
+    if d < INICIO:
+        return None
+    return 8 * 60 + 24 if d < FASES[0][0] else 8 * 60
+
+
+def fator_hora(d: date) -> tuple[int, int] | None:
+    """Para quem ganha por hora: (divisor antes, divisor depois) da mudança que começa em `d`, ou None.
+    O valor da hora sobe na mesma proporção para o salário do mês não cair (EC 141, art. 2º)."""
+    for i, (desde, _, h) in enumerate(FASES[:-1]):
+        if d == desde:
+            return FASES[i + 1][2], h
+    return None
+
+
+def proxima_mudanca(hoje: date, dias: int = 60) -> date | None:
+    """Data da próxima etapa da EC 141 nos próximos `dias` dias, se houver."""
+    for desde, _, _ in reversed(FASES[:-1]):
+        if hoje < desde <= hoje + timedelta(days=dias):
+            return desde
+    return None

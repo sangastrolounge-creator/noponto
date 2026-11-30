@@ -20,9 +20,9 @@ sys.modules["anthropic"] = types.SimpleNamespace(Anthropic=lambda **kw: None)
 from fastapi.testclient import TestClient  # noqa: E402
 from sqlalchemy import select  # noqa: E402
 
-from app import apuracao, calculo_folha, ec141, paises, regras  # noqa: E402
+from app import apuracao, calculo_folha, conformidade, ec141, paises, regras  # noqa: E402
 from app import salario_minimo as sm  # noqa: E402
-from app.db import Batida, Empresa, SessionLocal, Turno, Usuario  # noqa: E402
+from app.db import Batida, Empresa, FuncaoUsuario, SessionLocal, Turno, Usuario  # noqa: E402
 from app.main import app  # noqa: E402
 
 
@@ -82,6 +82,7 @@ def apuracao_semanal():
     g.post("/cadastro", data={"csrf": csrf(g, "/cadastro"), "aceito": "1", "empresa": "Mercado Sol", "nome": "Gil",
                               "email": "gil@sol.com", "senha": "segredo1"})
     g.post("/painel/equipe", data={"csrf": csrf(g, "/painel/equipe"), "nome": "Ana Souza", "celular": "98999990001"})
+    g.post("/painel/equipe", data={"csrf": csrf(g, "/painel/equipe"), "nome": "Bia Reis", "celular": "98999990002"})
     # o relógio vai para janeiro de 2027, para as semanas de dezembro já terem passado
     regras.hoje = lambda e=None: date(2027, 1, 10)
     regras.agora_local = lambda e=None: datetime(2027, 1, 10, 12, 0)
@@ -124,9 +125,51 @@ def apuracao_semanal():
         assert ex == 0, ex
 
 
+def relogio(d):
+    regras.hoje = lambda e=None: d
+    regras.agora_local = lambda e=None: datetime(d.year, d.month, d.day, 12, 0)
+
+
+def central():
+    with SessionLocal() as db:
+        e = db.scalar(select(Empresa).where(Empresa.nome == "Mercado Sol"))
+        gil = db.scalar(select(Usuario).where(Usuario.email == "gil@sol.com"))
+        bia = db.scalar(select(Usuario).where(Usuario.nome == "Bia Reis"))
+        db.add(FuncaoUsuario(empresa_id=e.id, usuario_id=bia.id, nome="Caixa", tipo="hora", valor_centavos=1000))
+        for i in range(6):   # 6 dias de trabalho na semana de 07/12 e na de 21/12
+            for seg in (date(2026, 12, 7), date(2026, 12, 21)):
+                db.add(Turno(empresa_id=e.id, usuario_id=bia.id, data=seg + timedelta(days=i), inicio="08:00", fim="15:00"))
+        db.add(Turno(empresa_id=e.id, usuario_id=bia.id, data=date(2026, 12, 28), inicio="08:00", fim="17:00"))  # 9 h
+        db.commit()
+
+        def itens():
+            return {i["chave"]: i for i in conformidade.verificar(db, e, gil)["itens"]}
+
+        # 01/12: ainda antes da EC 141 -> avisos de preparo
+        relogio(date(2026, 12, 1))
+        it = itens()
+        assert it["folgas"]["situacao"] == "atencao" and "ajuste antes" in it["folgas"]["resumo"], it["folgas"]
+        assert "Bia Reis, semana de 07/12: 6 dias de trabalho" in it["folgas"]["detalhes"]
+        assert it["horistas"]["situacao"] == "atencao" and "4,8%" in it["horistas"]["resumo"], it["horistas"]
+        assert it["horistas"]["detalhes"] == ["Bia Reis, Caixa: R$ 10,00 → R$ 10,48 por hora"], it["horistas"]
+        assert "dia" not in it
+        # 21/12: já na regra nova -> problema (sem norma coletiva)
+        relogio(date(2026, 12, 21))
+        it = itens()
+        assert it["folgas"]["situacao"] == "problema", it["folgas"]
+        assert it["dia"]["situacao"] == "problema" and "Bia Reis, 28/12: 9h00 (máximo 8h24)" in it["dia"]["detalhes"]
+        assert "horistas" not in it
+        # com convenção ou acordo coletivo: só atenção
+        e.norma_coletiva = True
+        db.commit()
+        it = itens()
+        assert it["folgas"]["situacao"] == "atencao" and it["dia"]["situacao"] == "atencao"
+
+
 def main():
     regras_por_data()
     apuracao_semanal()
+    central()
     print("ok: EC 141 (limite da semana e divisor pela data)")
 
 
