@@ -22,6 +22,62 @@
   <button class="botao" type="submit">{{ _('Ver a prévia') }}</button>
   <p class="ajuda">{{ _('Nada é salvo antes de você conferir a prévia e confirmar. Pode enviar o mesmo arquivo de novo: as marcações que já entraram são puladas.') }}</p>
 </form>
+
+<div class="cartao" id="coleta">
+  <h2>{{ _('Coleta automática pela rede (Control iD iDClass)') }}</h2>
+  <p class="pequeno">{{ _('Sem pen drive: um programa pequeno, instalado num computador da empresa ligado na mesma rede do relógio (Wi-Fi ou cabo), busca as marcações a cada 15 minutos e manda para cá. Se o computador ficar desligado, nada se perde: as marcações continuam no relógio e entram na próxima coleta.') }}</p>
+  {% if coletor_novo %}
+  {% set cn = (coletores or [])|selectattr('id', 'equalto', coletor_novo.id)|first %}
+  {% if cn %}
+  <div class="aviso">
+    <strong>{{ _('Instalador de “{v1}” pronto.', v1=cn.nome) }}</strong>
+    <ol class="pequeno" style="margin:8px 0">
+      <li>{{ _('Baixe no computador que fica na loja e descompacte a pasta.') }}</li>
+      <li>{{ _('Dê dois cliques em “Instalar coletor Data Worke.bat” e aceite a permissão de administrador.') }}</li>
+      <li>{{ _('Digite o endereço do relógio na rede (ex.: 192.168.0.50), o usuário e a senha de administrador do relógio. A senha fica só nesse computador, protegida pelo Windows.') }}</li>
+    </ol>
+    <a class="botao" href="/painel/ponto/relogio/coletores/{{ cn.id }}/instalador.zip">{{ _('Baixar o instalador') }}</a>
+    <div class="ajuda">{{ _('O link vale por 30 minutos e o instalador traz o código deste coletor: não envie para outras pessoas.') }}</div>
+  </div>
+  {% endif %}{% endif %}
+  {% if coletores %}
+  <div class="rolagem"><table>
+    <thead><tr><th>{{ _('Coletor') }}</th><th>{{ _('Situação') }}</th><th>{{ _('Última coleta') }}</th><th class="direita">{{ _('Marcações recebidas') }}</th><th></th></tr></thead>
+    <tbody>{% for c in coletores %}{% set st = situacao_coletor(c) %}
+    <tr>
+      <td class="nome-forte">{{ c.nome }}{% if c.serie %}<br><span class="suave pequeno">{{ _('Relógio nº {v1}', v1=c.serie) }}</span>{% endif %}</td>
+      <td>{% if st == 'ok' %}<span class="etiqueta ok">{{ _('Funcionando') }}</span>
+        {% elif st == 'aguardando' %}<span class="etiqueta">{{ _('Aguardando instalação') }}</span>
+        {% elif st == 'parado' %}<span class="etiqueta erro">{{ _('Sem contato desde {v1}', v1=local(e, c.visto_em, '%d/%m %H:%M')) }}</span>
+        <div class="ajuda">{{ _('Confira se o computador está ligado e com internet.') }}</div>
+        {% else %}<span class="etiqueta erro">{{ _('Com erro') }}</span><div class="pequeno">{{ c.erro }}</div>{% endif %}
+        {% if c.sem_cadastro %}<div class="alerta pequeno" style="margin-top:6px">{{ _('No relógio, sem ficha com este CPF ou PIS: {v1}. Cadastre o número em Equipe → ficha → Documentos.', v1=c.sem_cadastro) }}</div>{% endif %}</td>
+      <td>{{ local(e, c.coleta_em, '%d/%m/%Y %H:%M') if c.coleta_em else '—' }}</td>
+      <td class="direita">{{ c.importadas }}</td>
+      <td class="direita"><div class="acoes" style="justify-content:flex-end">
+        <form method="post" action="/painel/ponto/relogio/coletores/{{ c.id }}" class="inline">
+          <input type="hidden" name="csrf" value="{{ csrf }}">
+          {% if c.enviar_equipe %}<button class="botao mini claro" name="acao" value="equipe_desligar" title="{{ _('Hoje o coletor cadastra no relógio quem está na equipe com CPF e falta lá.') }}">{{ _('Parar de cadastrar a equipe no relógio') }}</button>
+          {% else %}<button class="botao mini claro" name="acao" value="equipe_ligar" title="{{ _('Cadastra no relógio, com nome e CPF, quem está na equipe e falta lá. Nunca apaga ninguém do relógio.') }}">{{ _('Cadastrar a equipe no relógio') }}</button>{% endif %}
+          <button class="botao mini claro" name="acao" value="novo_codigo">{{ _('Gerar novo instalador') }}</button>
+        </form>
+        <form method="post" action="/painel/ponto/relogio/coletores/{{ c.id }}" class="inline" data-confirma="{{ _('Remover este coletor? O programa naquele computador para de enviar as marcações.') }}">
+          <input type="hidden" name="csrf" value="{{ csrf }}">
+          <button class="botao mini perigo" name="acao" value="remover">{{ _('Remover') }}</button>
+        </form>
+      </div></td>
+    </tr>{% endfor %}</tbody>
+  </table></div>
+  {% endif %}
+  {% if (coletores or [])|length < (max_coletores or 5) %}
+  <form method="post" action="/painel/ponto/relogio/coletores" class="linha-form" style="grid-template-columns:1fr auto;align-items:end;margin-top:12px">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <div class="campo"><label for="coletor-nome">{{ _('Nome do relógio') }}</label><input id="coletor-nome" name="nome" maxlength="80" placeholder="{{ _('Ex.: Relógio da entrada') }}"></div>
+    <button class="botao" type="submit">{{ _('Criar coletor') }}</button>
+  </form>
+  {% endif %}
+  <p class="ajuda">{{ _('Precisa de Windows 10 ou 11. Funciona com os relógios Control iD iDClass (Bio, Prox, Barras e Facial), da Portaria 671 e da 1510. O computador não precisa ficar com o navegador aberto.') }}</p>
+</div>
 {% else %}
 <form method="post" action="/painel/ponto/relogio" class="cartao">
   <input type="hidden" name="csrf" value="{{ csrf }}">

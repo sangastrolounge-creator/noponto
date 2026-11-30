@@ -159,9 +159,12 @@ def _datas(e, de: str, ate: str) -> tuple[date, date]:
 
 
 @rota.get("/painel/ponto/relogio")
-def tela(request: Request, u: Usuario = Depends(gestor_logado)):
+def tela(request: Request, u: Usuario = Depends(gestor_logado), db: Session = Depends(get_db)):
+    from . import relogio_coletor as rc
     de, ate = _datas(u.empresa, "", "")
-    return render(request, "painel_relogio.html", u=u, e=u.empresa, aba="ponto", de=de, ate=ate, previa=None)
+    return render(request, "painel_relogio.html", u=u, e=u.empresa, aba="ponto", de=de, ate=ate, previa=None,
+                  coletores=rc.coletores_da(db, u.empresa_id), coletor_novo=rc.novo_da_sessao(request),
+                  situacao_coletor=rc.situacao, max_coletores=rc.MAX_COLETORES)
 
 
 async def _ler_envio(request: Request, arquivo: UploadFile | None, conteudo: str) -> tuple[bytes, str]:

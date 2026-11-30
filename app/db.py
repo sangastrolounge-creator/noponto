@@ -711,6 +711,27 @@ class Totem(Base):
     local: Mapped[Local | None] = relationship()
 
 
+class RelogioColetor(Base):
+    """Programa coletor instalado num computador da empresa: busca as marcações de um relógio de ponto
+    físico (Control iD iDClass) pela rede local e manda ao Data Worke (relogio_coletor.py)."""
+    __tablename__ = "relogio_coletores"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    empresa_id: Mapped[int] = mapped_column(ForeignKey("empresas.id"), index=True)
+    nome: Mapped[str] = mapped_column(String(80))
+    token_hash: Mapped[str] = mapped_column(String(64), index=True)
+    enviar_equipe: Mapped[bool] = mapped_column(Boolean, default=False)  # cadastrar no relógio quem falta
+    criado_em: Mapped[datetime] = mapped_column(DateTime, default=agora)
+    visto_em: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)      # último contato
+    coleta_em: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)     # última coleta sem erro
+    serie: Mapped[str] = mapped_column(String(40), default="")        # número de série do relógio
+    versao: Mapped[str] = mapped_column(String(20), default="")       # versão do programa coletor
+    ultimo_nsr: Mapped[int] = mapped_column(Integer, default=0)
+    importadas: Mapped[int] = mapped_column(Integer, default=0)       # marcações que entraram (total)
+    sem_cadastro: Mapped[str] = mapped_column(String(300), default="")  # CPFs/PIS do relógio sem ficha
+    erro: Mapped[str] = mapped_column(String(300), default="")
+    empresa: Mapped[Empresa] = relationship()
+
+
 class Turno(Base):
     """Um dia da escala de um funcionário: horário de trabalho ou folga."""
     __tablename__ = "turnos"
