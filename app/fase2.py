@@ -379,6 +379,31 @@ def fechamento_alterdata(fid: int, request: Request, u: Usuario = Depends(gestor
                     headers={"Content-Disposition": 'attachment; filename="MOV.DP"'})
 
 
+def _dominio(db: Session, u: Usuario, f) -> tuple[bytes, list[str]]:
+    from .db import DadosRH
+    from .paises import dominio
+    linhas = sorted(f.linhas, key=lambda l: l.usuario.nome.lower())
+    rh = {r.usuario_id: r for r in db.scalars(select(DadosRH).where(DadosRH.empresa_id == u.empresa_id))}
+    return dominio.gerar(u.empresa, f, [(l, rh.get(l.usuario_id)) for l in linhas])
+
+
+@rota.get("/painel/fechamento/{fid}/dominio")
+def fechamento_dominio(fid: int, request: Request, u: Usuario = Depends(gestor_logado),
+                       db: Session = Depends(get_db)):
+    """Lançamentos para importar na Domínio Folha (Utilitários -> Importação -> de Arquivo Texto -> de Lançamentos)."""
+    from .paises import dominio
+    f = da_empresa(db, Fechamento, fid, u)
+    if not dominio.configurado(u.empresa):
+        avisar(request, "Cadastre as rubricas da Domínio em Configurações → Contador.", "erro")
+        return ir("/painel/config#dominio")
+    arquivo, sem_id = _dominio(db, u, f)
+    if sem_id:
+        avisar(request, "Ficaram fora do arquivo da Domínio, sem código no campo Matrícula: "
+               + ", ".join(sem_id) + ".", "erro")
+    return Response(arquivo, media_type="text/plain; charset=ascii",
+                    headers={"Content-Disposition": f'attachment; filename="{dominio.nome_arquivo(f)}"'})
+
+
 @rota.post("/painel/fechamento/{fid}/enviar-contador", dependencies=CSRF)
 def fechamento_enviar_contador(fid: int, request: Request, tarefas_bg: BackgroundTasks,
                                u: Usuario = Depends(gestor_logado), db: Session = Depends(get_db)):
@@ -421,6 +446,15 @@ def fechamento_enviar_contador(fid: int, request: Request, tarefas_bg: Backgroun
                   "Lançamento por Funcionário → Importar.")
         if sem_id:
             texto += "\nSem código nem PIS (lançar à mão): " + ", ".join(sem_id) + "."
+    from .paises import dominio
+    if dominio.configurado(e):
+        lanc, sem_cod = _dominio(db, u, f)
+        anexos.append((dominio.nome_arquivo(f), lanc, "text/plain"))
+        texto += ("\n\nVai junto o arquivo de lançamentos para a Domínio Folha: Utilitários → Importação → "
+                  "de Arquivo Texto → de Lançamentos. Horas em "
+                  + ("horas decimais." if dominio.config(e)["unidade"] == "decimal" else "horas e minutos."))
+        if sem_cod:
+            texto += "\nSem código de empregado (lançar à mão): " + ", ".join(sem_cod) + "."
     tarefas_bg.add_task(email_envio.enviar_anexo, e.contador_email,
                         f"Ponto de {f.inicio:%d/%m/%Y} a {f.fim:%d/%m/%Y} — {e.nome}", texto,
                         anexos, u.email or "")

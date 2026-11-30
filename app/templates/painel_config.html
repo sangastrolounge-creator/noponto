@@ -225,6 +225,31 @@
   <button class="botao" type="submit">{{ _('Salvar') }}</button>
 </form>
 
+{% set dm = dominio_cfg(e) %}
+<form method="post" action="/painel/config/dominio" class="cartao" id="dominio">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <h2>{{ _('Exportar para a Domínio') }}</h2>
+  <p class="suave pequeno">{{ _('Se o seu contador usa a Domínio Folha (Thomson Reuters), o Fechamento gera o arquivo de lançamentos com as horas de cada funcionário, pronto para importar em Utilitários → Importação → de Arquivo Texto → de Lançamentos. Peça ao contador os códigos abaixo; deixe em branco o que não for usado.') }}</p>
+  <div class="linha-form" style="grid-template-columns:repeat(auto-fit,minmax(180px,1fr))">
+    <div><label for="dm-empresa">{{ _('Código da empresa na Domínio') }}</label><input type="text" id="dm-empresa" name="empresa" inputmode="numeric" maxlength="10" value="{{ dm.empresa }}" placeholder="123"></div>
+    <div><label for="dm-processo">{{ _('Tipo do processo') }}</label><select id="dm-processo" name="processo">
+      <option value="11" {{ 'selected' if dm.processo == '11' }}>{{ _('11 · Mensal') }}</option>
+      <option value="41" {{ 'selected' if dm.processo == '41' }}>{{ _('41 · Adiantamento') }}</option>
+      <option value="42" {{ 'selected' if dm.processo == '42' }}>{{ _('42 · Complementar') }}</option></select></div>
+    <div><label for="dm-unidade">{{ _('Lançamento de horas') }}</label><select id="dm-unidade" name="unidade">
+      <option value="decimal" {{ 'selected' if dm.unidade == 'decimal' }}>{{ _('Horas decimais (1h30 = 1,50)') }}</option>
+      <option value="hhmm" {{ 'selected' if dm.unidade == 'hhmm' }}>{{ _('Horas e minutos (1h30 = 1,30)') }}</option></select></div>
+  </div>
+  <h3 style="margin:14px 0 6px">{{ _('Código da rubrica de cada item') }}</h3>
+  <div class="linha-form" style="grid-template-columns:repeat(auto-fit,minmax(220px,1fr))">
+    {% for chave, (campo, nome) in alterdata_eventos.items() %}
+    <div><label for="dm-{{ chave }}">{{ nome|traduz }}</label><input type="text" id="dm-{{ chave }}" name="ev_{{ chave }}" inputmode="numeric" maxlength="9" value="{{ dm.eventos[chave] }}" placeholder="150"></div>
+    {% endfor %}
+  </div>
+  <p class="ajuda">{{ _('A Domínio acha cada funcionário pelo código do empregado, que vai no campo Matrícula da ficha. Na importação, escolha o mesmo formato de horas que está aqui (é o campo Lançamento de horas em Controle → Parâmetros → Geral → Cálculo). Na primeira vez, importe junto com o contador e confira um funcionário.') }}</p>
+  <button class="botao" type="submit">{{ _('Salvar') }}</button>
+</form>
+
 <form method="post" action="/painel/config/faturamento" class="cartao" id="faturamento">
   <input type="hidden" name="csrf" value="{{ csrf }}">
   <h2>{{ _('Faturamento e CMO') }}</h2>
