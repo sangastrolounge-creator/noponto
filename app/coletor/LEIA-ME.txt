@@ -1,0 +1,33 @@
+﻿COLETOR DATA WORKE — RELÓGIO DE PONTO CONTROL iD iDClass
+
+O que faz
+  A cada 15 minutos, busca as marcações do relógio pela rede da loja e envia ao Data Worke.
+  Funciona com o computador ligado, mesmo sem ninguém conectado no Windows. Se o computador
+  ficar desligado, nada se perde: as marcações continuam no relógio e entram na próxima coleta.
+
+Antes de instalar
+  1. Windows 10 ou 11, ligado na mesma rede do relógio (Wi-Fi ou cabo).
+  2. O endereço do relógio na rede (aparece no menu de rede do próprio relógio). Ex.: 192.168.0.50
+  3. O usuário e a senha de administrador do relógio (de fábrica: admin / admin — troque!).
+  4. O CPF de cada colaborador cadastrado na ficha dele no Data Worke (Equipe > ficha > Documentos).
+
+Como instalar
+  1. Descompacte esta pasta (botão direito > Extrair tudo).
+  2. Dê dois cliques em "Instalar coletor Data Worke.bat".
+     Se o Windows mostrar "O Windows protegeu o computador", clique em "Mais informações" > "Executar assim mesmo".
+  3. Aceite a permissão de administrador e responda: endereço, usuário e senha do relógio.
+  4. Pronto. Acompanhe em Data Worke > Ponto > Relógio de ponto.
+
+Segurança
+  - A senha do relógio fica só neste computador, criptografada pelo Windows, em
+    C:\ProgramData\DataWorke\Coletor (pasta que só administradores leem). Ela nunca vai ao Data Worke.
+  - O arquivo config.inicial.json traz o código deste coletor e é apagado ao fim da instalação.
+    Não envie esta pasta para outras pessoas.
+  - O coletor só lê as marcações. Se o gestor ligar "Cadastrar a equipe no relógio", ele também
+    cadastra quem falta (nome e CPF); nunca apaga nem altera ninguém no relógio.
+
+Para remover
+  Dê dois cliques em "Desinstalar coletor Data Worke.bat".
+  Ou, no Data Worke, clique em "Remover" no coletor: o programa para de enviar.
+
+Registro das coletas: C:\ProgramData\DataWorke\Coletor\coletor.log
