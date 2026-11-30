@@ -182,13 +182,14 @@ def calcular(salario: int, jornada: int, dependentes: int, vt: int, lancamentos:
                 tributavel=tributavel)
 
 
-def alertas(item_calc: dict, salario: int, jornada: int, dias: int, t: dict) -> list[str]:
+def alertas(item_calc: dict, salario: int, jornada: int, dias: int, t: dict, padrao: int = 220) -> list[str]:
     """Avisos que o próprio sistema já consegue dar, sem precisar do Claude."""
     a = []
     if not salario:
         a.append("Sem salário cadastrado: o holerite ficou zerado.")
     else:
-        minimo = Decimal(t["salario_minimo"]) * Decimal(jornada or 220) / 220
+        # mínimo de quem cumpre a jornada cheia (padrao: 220 h, 210 h ou 200 h pela EC 141)
+        minimo = Decimal(t["salario_minimo"]) * Decimal(min(jornada or padrao, padrao)) / padrao
         if salario < minimo:
             a.append("Salário abaixo do mínimo proporcional à jornada.")
     if item_calc["liquido"] < 0:

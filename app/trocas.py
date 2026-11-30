@@ -7,7 +7,7 @@ from fastapi import APIRouter, BackgroundTasks, Depends, Form, Request
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from . import apuracao, paises, push, regras
+from . import apuracao, ec141, paises, push, regras
 from . import db as banco
 from .core import (HORA_RE, avisar, da_empresa, data_iso, exigir_csrf, gestor_logado, ir,
                    usuario_logado)
@@ -84,10 +84,10 @@ def aviso_extra(db: Session, e: Empresa, o: Oferta, u: Usuario) -> dict:
     ja = sum(regras.minutos_turno(t) for t in db.scalars(select(Turno).where(
         Turno.usuario_id == u.id, Turno.data.between(ini, fim))))
     total = ja + minutos(o)
-    limite = paises.regras_de(e).SEMANA_LIMITE_MIN
+    limite = paises.regras_de(e).semana_limite_min(o.data)
     if total > limite:
         return {"nome": u.primeiro_nome, "total": regras.fmt_min(total),
-                "extra": regras.fmt_min(total - limite)}
+                "extra": regras.fmt_min(total - limite), "limite": ec141.fmt_limite(limite)}
     return {}
 
 

@@ -116,7 +116,7 @@ def main():
     assert "Pedido enviado" in flash(bruno, "/app/escala")
     assert "Aguardando o gestor" in bruno.get("/app/escala").text
     grade = g.get(f"/painel/escala?semana={SEG}").text
-    assert "1 para aprovar" in grade and "45h00 na semana: 1h00 além das 44 horas" in grade, grade[:0]
+    assert "1 para aprovar" in grade and "45h00 na semana: 1h00 além das 44h00" in grade, grade[:0]
     posta(g, f"/painel/ofertas/{oid}", tg, acao="aprovar")
     assert turno(ids["Bruno"], SAB)[1:3] == ("08:00", "13:00")
     with SessionLocal() as db:

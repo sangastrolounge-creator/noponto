@@ -21,9 +21,16 @@ CSRF = [Depends(exigir_csrf)]
 
 
 # ------------------------------------------------------------------ cálculo
-def valor_hora(u: Usuario) -> float:
-    """Valor da hora normal em centavos: salário mensal ÷ jornada mensal (220 h se vazia)."""
-    return u.salario_centavos / (u.jornada_mensal or 220) if u.salario_centavos else 0
+def valor_hora(u: Usuario, d: date | None = None) -> float:
+    """Valor da hora normal em centavos: salário mensal ÷ jornada mensal (220 h se vazia). No Brasil,
+    o divisor acompanha a EC 141 pela data (210 h a partir de 16/12/2026, 200 h a partir de 16/12/2027)."""
+    if not u.salario_centavos:
+        return 0
+    jornada = u.jornada_mensal or 220
+    if getattr(u.empresa, "pais", "BR") != "US":
+        from . import ec141
+        jornada = ec141.jornada_efetiva(jornada, d or regras.hoje(u.empresa))
+    return u.salario_centavos / jornada
 
 
 def minutos_trabalhados(db: Session, e, d: date) -> dict[int, int]:

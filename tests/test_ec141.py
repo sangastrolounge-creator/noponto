@@ -1,0 +1,134 @@
+"""EC 141/2026 (fim da 6x1): limite da semana e divisor pela data, hora extra acima do limite da
+semana a partir de 16/12/2026 e mínimo por hora. Rodar da raiz: python tests/test_ec141.py"""
+import os
+import re
+import sys
+import tempfile
+import types
+from datetime import date, datetime, timedelta
+from pathlib import Path
+from types import SimpleNamespace as N
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+tmp = tempfile.mkdtemp()
+os.environ.update({"DATABASE_URL": f"sqlite:///{tmp}/teste.db".replace("\\", "/"),
+                   "SECRET_KEY": "teste", "IDIOMA_PADRAO": "pt", "SEM_AGENDADOR": "1"})
+for k in ("ANTHROPIC_API_KEY", "ADMIN_EMAIL"):
+    os.environ.pop(k, None)
+sys.modules["anthropic"] = types.SimpleNamespace(Anthropic=lambda **kw: None)
+
+from fastapi.testclient import TestClient  # noqa: E402
+from sqlalchemy import select  # noqa: E402
+
+from app import apuracao, calculo_folha, ec141, paises, regras  # noqa: E402
+from app import salario_minimo as sm  # noqa: E402
+from app.db import Batida, Empresa, SessionLocal, Turno, Usuario  # noqa: E402
+from app.main import app  # noqa: E402
+
+
+def csrf(cli, caminho):
+    return re.search(r'name="csrf" value="([^"]+)"', cli.get(caminho).text).group(1)
+
+
+def regras_por_data():
+    assert ec141.limite_dia(date(2026, 12, 15)) == 44 * 60
+    assert ec141.limite_dia(date(2026, 12, 16)) == 42 * 60
+    assert ec141.limite_dia(date(2027, 12, 15)) == 42 * 60
+    assert ec141.limite_dia(date(2027, 12, 16)) == 40 * 60
+    assert [ec141.divisor(d) for d in (date(2026, 11, 29), date(2026, 12, 16), date(2027, 12, 16))] == [220, 210, 200]
+    # a semana da mudança (segunda 14/12): 2 dias de 44 h e 5 de 42 h = 42h34
+    assert ec141.limite_da_semana(date(2026, 12, 14)) == 2554
+    assert ec141.limite_da_semana(date(2026, 11, 23)) == 2640
+    assert ec141.limite_da_semana(date(2026, 12, 21)) == 2520
+    # divisor do valor da hora: jornada cheia acompanha a data; jornada menor fica como está (art. 4º)
+    assert ec141.jornada_efetiva(220, date(2026, 12, 1)) == 220
+    assert ec141.jornada_efetiva(220, date(2026, 12, 31)) == 210
+    assert ec141.jornada_efetiva(None, date(2028, 1, 1)) == 200
+    assert ec141.jornada_efetiva(180, date(2026, 12, 31)) == 180
+    # camada do país: Brasil pela data, EUA sempre 40 h
+    assert paises.regras_de("BR").semana_limite_min(date(2026, 12, 23)) == 2520
+    assert paises.regras_de("BR").semana_limite_min(date(2026, 11, 25)) == 2640
+    assert paises.regras_de("US").semana_limite_min(date(2026, 12, 23)) == 2400
+    # mínimo: a hora sobe com o divisor; quem tem 180 h tem o mínimo proporcional à jornada cheia
+    e = N(minimo_proprio_centavos=0)
+    assert sm.minimo(e, date(2026, 11, 19))["hora"] == 737
+    m = sm.minimo(e, date(2026, 12, 20))
+    assert m["hora"] == round(162100 / 210)
+    assert sm.proporcional(m, 180, date(2026, 12, 20)) == round(162100 * 180 / 210)
+    assert sm.proporcional(m, 220, date(2026, 12, 20)) == 162100
+    # alerta da folha: R$ 1.621 em 220 h ainda é o mínimo depois de 16/12 (jornada cheia de 210 h)
+    calc = {"liquido": 1}
+    assert not calculo_folha.alertas(calc, 162100, 210, 31, {"salario_minimo": 162100}, padrao=210)
+    assert calculo_folha.alertas(calc, 120000, 180, 31, {"salario_minimo": 162100}, padrao=210)
+
+
+def semana(db, e, u, segunda, folga_domingo=True, ate=6):
+    """Turnos de 7h20 de segunda a sábado (44 h) com as batidas certinhas."""
+    for i in range(7):
+        d = segunda + timedelta(days=i)
+        if i == 6 and folga_domingo:
+            db.add(Turno(empresa_id=e.id, usuario_id=u.id, data=d, folga=True))
+            continue
+        if i >= ate:
+            continue
+        db.add(Turno(empresa_id=e.id, usuario_id=u.id, data=d, inicio="08:00", fim="15:20"))
+        ent = datetime(d.year, d.month, d.day, 11, 0)
+        db.add(Batida(empresa_id=e.id, usuario_id=u.id, tipo="entrada", momento=ent, dia=d))
+        db.add(Batida(empresa_id=e.id, usuario_id=u.id, tipo="saida", momento=ent + timedelta(minutes=440), dia=d))
+
+
+def apuracao_semanal():
+    g = TestClient(app, follow_redirects=False)
+    g.post("/cadastro", data={"csrf": csrf(g, "/cadastro"), "aceito": "1", "empresa": "Mercado Sol", "nome": "Gil",
+                              "email": "gil@sol.com", "senha": "segredo1"})
+    g.post("/painel/equipe", data={"csrf": csrf(g, "/painel/equipe"), "nome": "Ana Souza", "celular": "98999990001"})
+    # o relógio vai para janeiro de 2027, para as semanas de dezembro já terem passado
+    regras.hoje = lambda e=None: date(2027, 1, 10)
+    regras.agora_local = lambda e=None: datetime(2027, 1, 10, 12, 0)
+    with SessionLocal() as db:
+        e = db.scalar(select(Empresa).where(Empresa.nome == "Mercado Sol"))
+        e.tolerancia_dia_min = 5
+        ana = db.scalar(select(Usuario).where(Usuario.nome == "Ana Souza"))
+        for seg in (date(2026, 11, 23), date(2026, 12, 14), date(2026, 12, 21)):
+            semana(db, e, ana, seg)
+        db.commit()
+
+        def extra(ini, fim):
+            r = [x for x in apuracao.apurar(db, e, ini, fim) if x["u"].id == ana.id][0]
+            return r["extra_normal"], {x["dia"]: x for x in r["dias"]}
+
+        # antes da EC 141: 44 h na semana não é extra (nada muda)
+        ex, dias = extra(date(2026, 11, 23), date(2026, 11, 29))
+        assert ex == 0, ex
+        # semana da mudança: limite de 42h34 -> 1h26 de extra, no domingo
+        ex, dias = extra(date(2026, 12, 14), date(2026, 12, 20))
+        assert ex == 2640 - 2554 == 86, ex
+        assert dias[date(2026, 12, 20)]["extra"] == 86
+        assert any("na semana (EC 141)" in o for o in dias[date(2026, 12, 20)]["obs"])
+        # semana inteira na regra nova: 44 h - 42 h = 2 h de extra
+        ex, _ = extra(date(2026, 12, 21), date(2026, 12, 27))
+        assert ex == 120, ex
+        # o período começa no meio da semana: os dias de antes contam para o limite
+        ex, _ = extra(date(2026, 12, 24), date(2026, 12, 31))
+        assert ex == 120, ex
+        # a semana termina depois do fim do período: espera o domingo (entra no período seguinte)
+        ex, _ = extra(date(2026, 12, 1), date(2026, 12, 26))
+        assert ex == 86, ex
+        # mês de dezembro inteiro: as duas semanas que terminam nele
+        ex, _ = extra(date(2026, 12, 1), date(2026, 12, 31))
+        assert ex == 86 + 120, ex
+        # prestador PJ fica de fora
+        ana.classificacao = "pj"
+        db.commit()
+        ex, _ = extra(date(2026, 12, 21), date(2026, 12, 27))
+        assert ex == 0, ex
+
+
+def main():
+    regras_por_data()
+    apuracao_semanal()
+    print("ok: EC 141 (limite da semana e divisor pela data)")
+
+
+if __name__ == "__main__":
+    main()

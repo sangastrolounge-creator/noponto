@@ -5,7 +5,7 @@ já faz, com o que fazer em cada uma e uma nota geral.
 - quem está sem salário cadastrado;
 - menores de idade (CLT art. 403, 404, 411, 413 e 432);
 - hora extra acima de 2 horas no dia (art. 59) no período aberto;
-- escala acima de 44 horas na semana (art. 58);
+- escala acima do limite da semana: 44 h, 42 h a partir de 16/12/2026 e 40 h a partir de 16/12/2027 (art. 58; EC 141);
 - intervalo para refeição não batido ou não concedido (art. 71 e §4º);
 - férias vencidas ou perto de vencer (arts. 134 e 137);
 - descanso de 11 horas entre jornadas (art. 66);
@@ -22,7 +22,7 @@ from fastapi import APIRouter, Depends, Request
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from . import apuracao, paises, regras
+from . import apuracao, ec141, paises, regras
 from .core import gestor_logado, pode, render
 from .db import Turno, Usuario, get_db
 
@@ -55,7 +55,7 @@ def verificar(db: Session, e, u) -> dict:
         sm = salario_minimo.situacao(db, e, hoje)
         if sm["abaixo"]:
             itens.append(_item("minimo", "Salário mínimo", "problema",
-                               f"{len(sm['abaixo'])} salário(s) abaixo do mínimo proporcional à jornada ({sm['normal']['fonte']}: {din(sm['normal']['centavos'])} por 220 h).",
+                               f"{len(sm['abaixo'])} salário(s) abaixo do mínimo proporcional à jornada ({sm['normal']['fonte']}: {din(sm['normal']['centavos'])} por {ec141.divisor(hoje)} h).",
                                [f"{x['u'].nome}: {din(x['valor'])} (mínimo {din(x['minimo'])})" for x in sm["abaixo"]],
                                ("Corrigir na ficha", "/painel/equipe")))
         elif sm["abaixo_depois"]:
@@ -66,7 +66,7 @@ def verificar(db: Session, e, u) -> dict:
                                ("Ajustar salários", "/painel/equipe")))
         else:
             itens.append(_item("minimo", "Salário mínimo", "ok",
-                               f"Todos os salários cadastrados estão acima do mínimo ({sm['normal']['fonte']}: {din(sm['normal']['centavos'])} por 220 h)."))
+                               f"Todos os salários cadastrados estão acima do mínimo ({sm['normal']['fonte']}: {din(sm['normal']['centavos'])} por {ec141.divisor(hoje)} h)."))
         sem_valor = [f.nome for f in empregados if not f.salario_centavos]
         if sem_valor:
             itens.append(_item("sem_valor", "Salário cadastrado", "atencao",
@@ -122,13 +122,15 @@ def verificar(db: Session, e, u) -> dict:
         itens.append(_item("refeicao", "Intervalo para refeição", "ok",
                            f"Intervalos concedidos no período aberto ({ini:%d/%m}–{fim:%d/%m})."))
 
-    # 4. escala: 44 h na semana, 11 h entre jornadas, folga semanal
+    # 4. escala: limite da semana (EC 141), 11 h entre jornadas, folga semanal
     semana44, seguidos = [], []
+    limites = [ec141.limite_da_semana(bloco[0]) for bloco in (dias[:7], dias[7:]) if bloco]
+    lim_txt = " e ".join(dict.fromkeys(ec141.fmt_limite(x) for x in limites))
     for f in empregados:
-        for bloco in (dias[:7], dias[7:]):
+        for bloco, limite in zip((dias[:7], dias[7:]), limites):
             total = sum(regras.minutos_turno(turnos[(f.id, d)]) for d in bloco if (f.id, d) in turnos)
-            if total > apuracao.SEMANA_CLT_MIN:
-                semana44.append(f"{f.nome}, semana de {bloco[0]:%d/%m}: {regras.fmt_min(total)}")
+            if total > limite:
+                semana44.append(f"{f.nome}, semana de {bloco[0]:%d/%m}: {regras.fmt_min(total)} (limite {regras.fmt_min(limite)})")
         corrida = 0
         for d in [dias[0] - timedelta(days=7 - i) for i in range(7)] + dias:
             t = turnos.get((f.id, d))
@@ -139,8 +141,8 @@ def verificar(db: Session, e, u) -> dict:
     det = semana44 + [f"{nomes[uid]}, {d:%d/%m}: menos de 11 h depois do turno anterior"
                       for uid, d in sorted(curtos, key=lambda x: x[1])] + seguidos
     itens.append(_item("escala", "Jornada na escala", "problema" if det else "ok",
-                       "A escala desta semana ou da próxima passa de 44 horas, tem menos de 11 horas entre jornadas ou mais de 6 dias seguidos sem folga."
-                       if det else "Escala dentro de 44 horas por semana, com 11 horas entre jornadas e folga semanal.",
+                       f"A escala desta semana ou da próxima passa do limite da semana ({lim_txt}), tem menos de 11 horas entre jornadas ou mais de 6 dias seguidos sem folga."
+                       if det else f"Escala dentro do limite da semana ({lim_txt}), com 11 horas entre jornadas e folga semanal.",
                        det[:12], ("Abrir a escala", "/painel/escala") if det else None))
 
     # 5. férias (CLT arts. 130, 134, 137)
