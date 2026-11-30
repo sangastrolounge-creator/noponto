@@ -382,6 +382,30 @@ async def config_alterdata(request: Request, u: Usuario = Depends(gestor_logado)
     return ir("/painel/config#alterdata")
 
 
+@rota.post("/painel/config/dominio", dependencies=CSRF)
+async def config_dominio(request: Request, u: Usuario = Depends(gestor_logado), db: Session = Depends(get_db)):
+    """Rubricas da Domínio Folha para gerar o arquivo de lançamentos do fechamento."""
+    import json
+
+    from .paises import dominio
+    form = await request.form()
+    cfg, erro = dominio.limpar(form.get("empresa", ""), form.get("unidade", ""), form.get("processo", ""),
+                               {k: form.get(f"ev_{k}", "") for k in dominio.EVENTOS})
+    if erro:
+        avisar(request, erro, "erro")
+        return ir("/painel/config#dominio")
+    e = u.empresa
+    e.dominio = json.dumps(cfg, ensure_ascii=False) if (cfg["empresa"] or any(cfg["eventos"].values())) else ""
+    regras.registrar(db, e.id, u.nome, "contador", "Rubricas da Domínio salvas." if e.dominio
+                     else "Rubricas da Domínio removidas.")
+    db.commit()
+    if e.dominio and not dominio.configurado(e):
+        avisar(request, "Salvo. Para gerar o arquivo faltam o código da empresa e ao menos uma rubrica.", "erro")
+    else:
+        avisar(request, "Rubricas da Domínio salvas." if e.dominio else "Rubricas da Domínio removidas.")
+    return ir("/painel/config#dominio")
+
+
 def contador_da_empresa(db: Session, e: Empresa) -> Parceiro | None:
     return db.get(Parceiro, e.parceiro_id) if e.parceiro_id else None
 
