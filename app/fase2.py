@@ -11,7 +11,7 @@ from fastapi.responses import FileResponse, Response
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from . import apuracao, paises, push, regras, setores
+from . import apuracao, folha_aceite, paises, push, regras, setores
 from . import db as banco
 from .apuracao import MSG_FECHADO, TIPOS_AUSENCIA
 from .core import (avisar, base_url, conferir_senha, da_empresa, data_iso, exigir_csrf, gestor_logado,
@@ -282,11 +282,14 @@ def fechamento_criar(request: Request, tarefas_bg: BackgroundTasks, de: str = Fo
                          f"Ponto de {ini:%d/%m/%Y} a {fim:%d/%m/%Y} fechado, "
                          f"{len(f.linhas)} funcionário(s).")
         db.commit()
-        tarefas_bg.add_task(push.avisar_usuarios, [
-            (l.usuario_id, "Folha de ponto para conferir",
-             f"Sua folha de {ini:%d/%m} a {fim:%d/%m} está pronta. Confira e assine.")
-            for l in f.linhas])
-        avisar(request, "Período fechado. Cada funcionário já pode conferir e assinar a folha no app.")
+        if e.folha_conferencia:
+            tarefas_bg.add_task(push.avisar_usuarios, [
+                (l.usuario_id, "Folha de ponto para conferir",
+                 f"Sua folha de {ini:%d/%m} a {fim:%d/%m} está pronta. Confira e assine.", f"/app/folha/{l.id}")
+                for l in f.linhas])
+            avisar(request, "Período fechado. Cada funcionário já pode conferir e assinar a folha no app.")
+        else:
+            avisar(request, "Período fechado.")
         return ir("/painel/fechamento")
     return ir(f"/painel/fechamento?de={de}&ate={ate}")
 
@@ -597,7 +600,8 @@ def folha(request: Request, fid: int = Query(0, alias="func"), de: str = "", ate
     from .fase3 import zap
     linha = linha_do_periodo(db, f.id, ini, fim)
     return render(request, "folha.html", u=u, e=e, r=r[0], ini=ini, fim=fim,
-                  linha=linha, modo="gestor",
+                  linha=linha, modo="gestor", confere=folha_aceite.confere(db, linha),
+                  codigo=folha_aceite.mostrar(linha.aceite_codigo if linha else ""),
                   volta=f"/painel/fechamento?de={ini}&ate={fim}",
                   fp=dados_folha(db, e, r[0], ini, fim), emitido=regras.agora_local(e), hm=_hm,
                   zap_folha=zap(f.celular, _mensagem_folha(request, e, f, r[0], ini, fim, linha)),
@@ -713,14 +717,16 @@ def app_folha_ver(request: Request, lid: int, u: Usuario = Depends(usuario_logad
     if not r:
         return ir("/app/folha")
     return render(request, "folha.html", u=u, e=u.empresa, r=r[0], ini=f.inicio, fim=f.fim,
-                  linha=linha, modo="app", volta="/app/folha",
+                  linha=linha, modo="app", volta="/app/folha", confere=folha_aceite.confere(db, linha),
+                  codigo=folha_aceite.mostrar(linha.aceite_codigo),
+                  dias_periodo=[f.inicio + timedelta(days=i) for i in range((f.fim - f.inicio).days + 1)],
                   fp=dados_folha(db, u.empresa, r[0], f.inicio, f.fim), emitido=regras.agora_local(u.empresa),
                   hm=_hm)
 
 
 @rota.post("/app/folha/{lid}", dependencies=CSRF)
 def app_folha_assinar(request: Request, lid: int, acao: str = Form(...),
-                      senha: str = Form(""), texto: str = Form(""),
+                      senha: str = Form(""), texto: str = Form(""), dia: str = Form(""),
                       u: Usuario = Depends(usuario_logado), db: Session = Depends(get_db)):
     linha = _minha_linha(db, lid, u)
     f = linha.fechamento
@@ -730,17 +736,27 @@ def app_folha_assinar(request: Request, lid: int, acao: str = Form(...),
         if not conferir_senha(senha, u.senha_hash):
             avisar(request, "Senha incorreta. A assinatura não foi registrada.", "erro")
             return ir(f"/app/folha/{lid}")
-        linha.aceite_em, linha.aceite_ip, linha.contestacao = banco.agora(), ip(request)[:60], ""
+        linha.aceite_em, linha.aceite_ip = banco.agora(), ip(request)[:60]
+        linha.aceite_aparelho = folha_aceite.aparelho(request)
+        linha.aceite_codigo = folha_aceite.codigo(db, linha)
         regras.registrar(db, u.empresa_id, u.nome, "folha assinada",
-                         f"Assinou a folha de {f.inicio:%d/%m/%Y} a {f.fim:%d/%m/%Y}.")
+                         f"Assinou a folha de {f.inicio:%d/%m/%Y} a {f.fim:%d/%m/%Y} "
+                         f"(código {folha_aceite.mostrar(linha.aceite_codigo)}).")
         avisar(request, "Folha assinada. Obrigado!")
     elif acao == "contestar" and len(texto.strip()) >= 5:
+        d = data_iso(dia, None)
         linha.contestacao = texto.strip()[:500]
+        linha.contestacao_dia = d if d and f.inicio <= d <= f.fim else None
+        linha.contestacao_em = banco.agora()
+        linha.resposta, linha.resposta_por, linha.resposta_em = "", "", None   # pedido novo: aguarda resposta
+        quando = f" (dia {linha.contestacao_dia:%d/%m})" if linha.contestacao_dia else ""
         db.add(Alerta(empresa_id=u.empresa_id, usuario_id=u.id, tipo="folha",
                       criado_em=banco.agora(),
                       texto=f"{u.nome} não concordou com a folha de {f.inicio:%d/%m} a "
-                            f"{f.fim:%d/%m}: {linha.contestacao[:150]}"))
-        avisar(request, "Enviamos sua observação ao gestor.")
+                            f"{f.fim:%d/%m}{quando}: {linha.contestacao[:150]}"))
+        regras.registrar(db, u.empresa_id, u.nome, "revisão da folha pedida",
+                         f"Pediu revisão da folha de {f.inicio:%d/%m/%Y} a {f.fim:%d/%m/%Y}{quando}.")
+        avisar(request, "Pedido de revisão enviado ao gestor.")
     else:
         avisar(request, "Escreva o que está errado na folha.", "erro")
     db.commit()

@@ -26,7 +26,7 @@ from . import db as banco
 from . import crescimento, entrada, parceiros, rep
 from . import setores as setores_mod
 from .paises import alterdata  # noqa: E402
-from . import (ajuda, banco_horas, convite_whatsapp, social_robo, apuracao, empresa_teste, ponto_whatsapp, relogio_afd, asaas, caixa, instagram, whatsapp, cobranca, conta, crm, rastreio, desligamento, lojas, vendedor, facial, logo_empresa, fase2, fase3, i18n, master, pagamento, push, regras,
+from . import (ajuda, banco_horas, folha_aceite, convite_whatsapp, social_robo, apuracao, empresa_teste, ponto_whatsapp, relogio_afd, asaas, caixa, instagram, whatsapp, cobranca, conta, crm, rastreio, desligamento, lojas, vendedor, facial, logo_empresa, fase2, fase3, i18n, master, pagamento, push, regras,
                vendas, avisos_master, custos, email_envio, extra, ficha, gerentes, menu, mural,
                ponto_problemas, trocas, disponibilidade, avaliacao, relatorios, legal, salario_minimo, escala_justa, menores, conformidade, triagem, confirmacao, importar, perguntas, cerca, ferias, apropriacao, calendario, dashboard, faturamento, paises, fotos_equipe)
 from .core import (APP_NOME, AQUI, CADASTRO_ABERTO, COOKIE_SECURE, HORA_RE,
@@ -111,6 +111,7 @@ app.add_middleware(SessionMiddleware, secret_key=SECRET_KEY,
                    https_only=COOKIE_SECURE, max_age=60 * 60 * 24 * 90)
 app.mount("/static", StaticFiles(directory=AQUI / "static"), name="static")
 app.include_router(banco_horas.rota)   # /painel/fechamento/banco-horas (antes das rotas do fechamento)
+app.include_router(folha_aceite.rota)   # /painel/fechamento/conferencia e /linha/{id} (antes do fase2)
 app.include_router(fase2.rota)
 app.include_router(fase3.rota)
 app.include_router(master.rota)

@@ -365,6 +365,8 @@ class Empresa(Base):
     # EC 141, art. 7º, § 2º: convenção ou acordo coletivo com regime compensatório (folgas na média,
     # jornada do dia ampliada). Sem ele, valem 2 folgas em cada semana e o limite do dia.
     norma_coletiva: Mapped[bool] = mapped_column(Boolean, default=False)
+    # No fechamento, pedir que cada colaborador confira e assine a folha no app (opcional para ele).
+    folha_conferencia: Mapped[bool] = mapped_column(Boolean, default=True)
     intervalo_padrao_min: Mapped[int] = mapped_column(Integer, default=60)
     # Desconta o intervalo de quem trabalhou mais de 6 h e não bateu a saída para o intervalo.
     intervalo_auto: Mapped[bool] = mapped_column(Boolean, default=True)
@@ -1070,6 +1072,15 @@ class FechamentoLinha(Base):
     aceite_em: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
     aceite_ip: Mapped[str] = mapped_column(String(60), default="")
     contestacao: Mapped[str] = mapped_column(String(500), default="")
+    # Conferência da folha pelo colaborador (opcional): código de integridade do que ele assinou,
+    # aparelho usado, dia apontado no pedido de revisão e a resposta do gestor.
+    aceite_codigo: Mapped[str] = mapped_column(String(64), default="")
+    aceite_aparelho: Mapped[str] = mapped_column(String(200), default="")
+    contestacao_dia: Mapped[date | None] = mapped_column(Date, nullable=True)
+    contestacao_em: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    resposta: Mapped[str] = mapped_column(String(500), default="")
+    resposta_por: Mapped[str] = mapped_column(String(120), default="")
+    resposta_em: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
     fechamento: Mapped[Fechamento] = relationship(back_populates="linhas")
     usuario: Mapped[Usuario] = relationship()
 
@@ -1419,6 +1430,14 @@ COLUNAS_NOVAS = [
     ("empresas", "controle", "VARCHAR(8) NOT NULL DEFAULT 'banco'"),
     ("empresas", "banco_meses", "INTEGER NOT NULL DEFAULT 6"),
     ("empresas", "norma_coletiva", "BOOLEAN NOT NULL DEFAULT 0"),
+    ("empresas", "folha_conferencia", "BOOLEAN NOT NULL DEFAULT 1"),
+    ("fechamento_linhas", "aceite_codigo", "VARCHAR(64) NOT NULL DEFAULT ''"),
+    ("fechamento_linhas", "aceite_aparelho", "VARCHAR(200) NOT NULL DEFAULT ''"),
+    ("fechamento_linhas", "contestacao_dia", "DATE"),
+    ("fechamento_linhas", "contestacao_em", "DATETIME"),
+    ("fechamento_linhas", "resposta", "VARCHAR(500) NOT NULL DEFAULT ''"),
+    ("fechamento_linhas", "resposta_por", "VARCHAR(120) NOT NULL DEFAULT ''"),
+    ("fechamento_linhas", "resposta_em", "DATETIME"),
     ("empresas", "intervalo_padrao_min", "INTEGER NOT NULL DEFAULT 60"),
     ("empresas", "intervalo_auto", "BOOLEAN NOT NULL DEFAULT 1"),
     ("empresas", "tolerancia_dia_min", "INTEGER NOT NULL DEFAULT 10"),
