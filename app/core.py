@@ -516,7 +516,8 @@ def encaixar_no_alcance(u: Usuario, p: Usuario) -> None:
 
 # O que mexe na empresa inteira fica com quem não tem alcance limitado.
 SO_SEM_ALCANCE = ("/painel/fechamento", "/painel/pagamento", "/painel/feriados", "/painel/locais",
-                  "/painel/totens", "/painel/cerca", "/painel/setores", "/painel/importar-equipe")
+                  "/painel/totens", "/painel/cerca", "/painel/setores", "/painel/importar-equipe",
+                  "/painel/rede-wifi")
 
 
 def gestor_logado(request: Request, u: Usuario = Depends(usuario_logado),
@@ -579,7 +580,7 @@ ROTAS_PERMISSAO = (
     ("/painel/pagamento", "pagamento"),
     ("/painel/equipe", "equipe"), ("/painel/setores", "equipe"),
     ("/painel/locais", "locais"), ("/painel/totens", "locais"),
-    ("/painel/relatorios", "ponto"), ("/painel/conformidade", "ponto"), ("/painel/importar-equipe", "equipe"), ("/painel/perguntas", "ponto"), ("/painel/cerca", "locais"),
+    ("/painel/relatorios", "ponto"), ("/painel/conformidade", "ponto"), ("/painel/importar-equipe", "equipe"), ("/painel/perguntas", "ponto"), ("/painel/cerca", "locais"), ("/painel/rede-wifi", "locais"),
     ("/painel/gerentes", "dono"), ("/painel/config", "dono"), ("/painel/portaria671", "ponto"),
 )
 

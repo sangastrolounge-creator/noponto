@@ -28,6 +28,7 @@ from . import setores as setores_mod
 from .paises import alterdata  # noqa: E402
 from .paises import dominio  # noqa: E402
 from .paises import mastermaq  # noqa: E402
+from . import rede_wifi  # noqa: E402
 from . import (ajuda, banco_horas, folha_aceite, relogio_coletor, convite_whatsapp, social_robo, apuracao, empresa_teste, ponto_whatsapp, relogio_afd, asaas, caixa, instagram, whatsapp, cobranca, conta, crm, rastreio, desligamento, lojas, vendedor, facial, logo_empresa, fase2, fase3, i18n, master, pagamento, push, regras,
                vendas, avisos_master, custos, email_envio, extra, ficha, gerentes, menu, mural,
                ponto_problemas, trocas, disponibilidade, avaliacao, relatorios, legal, salario_minimo, escala_justa, menores, conformidade, triagem, confirmacao, importar, perguntas, cerca, ferias, apropriacao, calendario, dashboard, faturamento, paises, fotos_equipe)
@@ -174,6 +175,7 @@ app.include_router(instagram.rota)
 app.include_router(social_robo.rota)   # robô no direct do Instagram e no Messenger
 app.include_router(whatsapp.rota)    # /webhooks/whatsapp e a conversa do WhatsApp na ficha do lead   # /webhooks/instagram: direct do Instagram vira lead
 app.include_router(caixa.rota)
+app.include_router(rede_wifi.rota)   # ponto pela internet (IP) do local
 app.mount("/midia", StaticFiles(directory=vendas.MIDIA_DIR), name="midia")
 
 templates.env.globals.update(
@@ -1451,7 +1453,8 @@ async def app_ponto(request: Request, tarefas_bg: BackgroundTasks,
         d = await request.json()
         if not d.get("codigo") and not core.gps_liberado(u.empresa):
             return i18n.resposta_erro({"erro": "Na sua empresa o ponto é batido no totem (o tablet da empresa): use o seu PIN nele ou digite aqui o código que aparece na tela."}, 400)
-        if not d.get("codigo"):
+        if not d.get("codigo") and (d.get("lat") is not None or not u.empresa.rede_modo or d.get("offline")):
+            # com a conferência pela rede do local, o ponto pode vir sem GPS (vale o Wi-Fi)
             lat, lng = float(d["lat"]), float(d["lng"])
             prec = float(d["precisao"]) if d.get("precisao") is not None else None
             if not (-90 <= lat <= 90 and -180 <= lng <= 180):
@@ -1490,7 +1493,7 @@ async def app_ponto(request: Request, tarefas_bg: BackgroundTasks,
         b, alertas = regras.bater(db, u, lat, lng, prec, totem=totem,
                                   aparelho=request.cookies.get(COOKIE_APARELHO, ""),
                                   ua=request.headers.get("user-agent", ""), foto=foto,
-                                  motivo=str(d.get("motivo") or ""), quando=quando)
+                                  motivo=str(d.get("motivo") or ""), quando=quando, ip=core.ip(request))
     except regras.ErroPonto as ex:
         tarefas_bg.add_task(push.avisar_alertas, [a.id for a in ex.alertas])
         return i18n.resposta_erro({"erro": str(ex), "codigo": ex.codigo}, 400)

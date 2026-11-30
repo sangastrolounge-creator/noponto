@@ -414,7 +414,7 @@ OFFLINE_MAX_H = 72   # ponto guardado sem internet vale até 3 dias depois
 def bater(db: Session, u: Usuario, lat: float | None, lng: float | None,
           precisao: float | None, aparelho: str = "", ua: str = "", foto: bytes | None = None,
           totem: Totem | None = None, no_totem: bool = False, motivo: str = "",
-          quando: datetime | None = None, whatsapp: bool = False) -> tuple[Batida, list[Alerta]]:
+          quando: datetime | None = None, whatsapp: bool = False, ip: str = "") -> tuple[Batida, list[Alerta]]:
     """Registra entrada ou saída (o que vier a seguir). Pelo celular confere o aparelho, a foto
     e a distância até um local da empresa; com o código do totem a presença já está provada;
     no próprio totem (no_totem, por PIN) não há aparelho nem foto para conferir."""
@@ -451,7 +451,7 @@ def bater(db: Session, u: Usuario, lat: float | None, lng: float | None,
             and agora_l < intervalo(t)[0] - timedelta(minutes=e.entrada_antecipada_min)):
         antecipada = int((intervalo(t)[0] - agora_l).total_seconds() // 60)
 
-    dist = dentro = None
+    dist = dentro = rede = None
     local_nome, origem, onde = "", "", "da empresa"
     if totem:
         dentro, origem = True, "totem" if no_totem else "codigo"
@@ -459,7 +459,39 @@ def bater(db: Session, u: Usuario, lat: float | None, lng: float | None,
         lat = lng = precisao = None
     else:
         ls = lugares(db, e, t, u) if lat is not None and lng is not None else []
-        if ls:
+        # Conferência pela internet do local (rede_wifi.py). Ponto guardado sem internet: vale o GPS.
+        usa_rede = bool(e.rede_modo and ip and not quando and not whatsapp)
+        if usa_rede:
+            from . import rede_wifi
+            rede = rede_wifi.conferir(db, e, t, u, ip)
+            if rede is None and ls:
+                from .cerca import medir
+                (_, dentro_gps), (nome_gps, *_) = min(((medir(lat, lng, l), l) for l in ls),
+                                                      key=lambda m: (not m[0][1], m[0][0]))
+                if dentro_gps and rede_wifi.sugerir(db, e, nome_gps, ip, u):
+                    lugar = nome_gps or e.nome
+                    alertas.append(_alerta(
+                        db, u, "rede_nova",
+                        f"Duas pessoas, a última {u.nome}, bateram o ponto dentro da área de {lugar} por uma "
+                        "internet que não está cadastrada. Se for a rede do local (a operadora pode ter "
+                        "trocado o IP), aprove em Locais → Wi-Fi do local."))
+                db.commit()
+            if rede is None and (e.rede_modo == "wifi" or not ls):
+                recente = db.scalar(select(Alerta).where(
+                    Alerta.usuario_id == u.id, Alerta.tipo == "fora_rede",
+                    Alerta.criado_em >= agora_u - timedelta(minutes=10)))
+                if not recente:
+                    alertas.append(_alerta(db, u, "fora_rede",
+                                           f"{u.nome} tentou bater o ponto fora do Wi-Fi do local."))
+                db.commit()
+                raise ErroPonto("Conecte o celular ao Wi-Fi do local de trabalho e tente de novo: o ponto pelo "
+                                "celular só vale pela internet da empresa." if e.rede_modo == "wifi" else
+                                "Não consegui conferir onde você está: conecte o celular ao Wi-Fi do local de "
+                                "trabalho ou libere a localização e tente de novo.", alertas)
+        if rede is not None:
+            dentro = True
+            local_nome = db.get(Local, rede.local_id).nome if rede.local_id else ""
+        elif ls:
             from .cerca import medir
             medidos = [(medir(lat, lng, l), l) for l in ls]
             (dist, dentro), (local_nome, _, _, raio, poli) = min(medidos, key=lambda m: (not m[0][1], m[0][0]))
@@ -491,6 +523,8 @@ def bater(db: Session, u: Usuario, lat: float | None, lng: float | None,
                precisao_m=round(precisao) if precisao is not None else None,
                distancia_m=dist, dentro=dentro, local_nome=local_nome, origem="whatsapp" if whatsapp else origem,
                motivo_fora=(motivo or "").strip()[:200] if dentro is False else "",
+               rede=(rede.nome or "Wi-Fi")[:60] if rede is not None else "",
+               ip=(ip or "")[:45] if not totem and e.rede_modo else "",
                obs=f"totem {totem.nome}"[:200] if totem else
                (f"marcada sem internet; recebida às {para_local(e, banco.agora()):%d/%m %H:%M}" if quando else ""))
     tol = e.tolerancia_min

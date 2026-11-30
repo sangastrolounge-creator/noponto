@@ -132,6 +132,61 @@
   });
 })();
 </script>
+{% if gps_liberado(e) %}
+<div class="cartao" id="wifi">
+  <h2>{{ _('Wi-Fi do local') }}</h2>
+  <p class="suave pequeno">{{ _('O ponto pelo celular também pode ser conferido pela internet do local: quem está conectado ao Wi-Fi da loja bate o ponto, mesmo sem GPS. Para cadastrar, abra esta tela com o celular ou computador conectado ao Wi-Fi do local e toque no botão abaixo.') }}</p>
+  <p class="pequeno">{{ _('Você está acessando agora pela internet:') }} <strong>{{ minha_rede or _('não identificada') }}</strong></p>
+  <form method="post" action="/painel/rede-wifi/nova" class="linha-form" style="grid-template-columns:repeat(auto-fit,minmax(180px,1fr));align-items:end">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <div><label for="w-local">{{ _('Local') }}</label><select id="w-local" name="local_id">
+      <option value="">{{ e.nome }} ({{ _('principal') }})</option>
+      {% for l in locais if l.ativo %}<option value="{{ l.id }}">{{ l.nome }}</option>{% endfor %}</select></div>
+    <div><label for="w-nome">{{ _('Nome da rede') }}</label><input type="text" id="w-nome" name="nome" maxlength="60" placeholder="{{ _('Ex.: Wi-Fi da loja') }}"></div>
+    <div><button class="botao" type="submit" {{ 'disabled' if not minha_rede }}>{{ _('Usar a rede de onde estou agora') }}</button></div>
+  </form>
+  {% if redes.sugeridas %}
+  <h3 style="margin:14px 0 6px">{{ _('Internet nova para aprovar') }}</h3>
+  <p class="ajuda">{{ _('Duas ou mais pessoas bateram o ponto dentro da área (pelo GPS) por uma internet que não está cadastrada. Normalmente é a operadora que trocou o IP do roteador. Aprove se for a rede do local.') }}</p>
+  <div class="rolagem"><table>
+    <thead><tr><th>{{ _('Local') }}</th><th>{{ _('Internet (IP)') }}</th><th>{{ _('Pontos por ela') }}</th><th></th></tr></thead>
+    <tbody>{% for r in redes.sugeridas %}<tr>
+      <td>{{ r.local or e.nome }}</td><td><code>{{ r.rede }}</code></td>
+      <td>{{ _('{v1} pessoas', v1=r.pessoas) }}{% if r.visto_em %}<br><span class="suave pequeno">{{ r.visto_em|fdata('%d/%m/%Y %H:%M') }}</span>{% endif %}</td>
+      <td class="direita"><form method="post" action="/painel/rede-wifi/{{ r.id }}" class="inline">
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        <button class="botao mini" type="submit" name="acao" value="aprovar">{{ _('Aprovar') }}</button>
+        <button class="botao mini claro" type="submit" name="acao" value="remover">{{ _('Descartar') }}</button></form></td>
+    </tr>{% endfor %}</tbody>
+  </table></div>
+  {% endif %}
+  {% if redes.aprovadas %}
+  <h3 style="margin:14px 0 6px">{{ _('Redes cadastradas') }}</h3>
+  <div class="rolagem"><table>
+    <thead><tr><th>{{ _('Local') }}</th><th>{{ _('Nome da rede') }}</th><th>{{ _('Internet (IP)') }}</th><th>{{ _('Último ponto') }}</th><th></th></tr></thead>
+    <tbody>{% for r in redes.aprovadas %}<tr>
+      <td>{{ r.local or e.nome }}</td><td>{{ r.nome }}</td><td><code>{{ r.rede }}</code></td>
+      <td>{{ r.visto_em|fdata('%d/%m/%Y %H:%M') if r.visto_em else '—' }}</td>
+      <td class="direita"><form method="post" action="/painel/rede-wifi/{{ r.id }}" class="inline" data-confirma="{{ _('Remover esta rede? O ponto por ela deixa de valer.') }}">
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        <button class="botao mini claro" type="submit" name="acao" value="remover">{{ _('Remover') }}</button></form></td>
+    </tr>{% endfor %}</tbody>
+  </table></div>
+  {% endif %}
+  {% if pode(u, 'dono') %}
+  <form method="post" action="/painel/config/rede-wifi" style="margin-top:14px">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <div class="campo" style="max-width:420px"><label for="w-modo">{{ _('Conferência do ponto pelo celular') }}</label><select id="w-modo" name="modo">
+      <option value="" {{ 'selected' if not e.rede_modo }}>{{ _('Só pelo GPS (cerca virtual)') }}</option>
+      <option value="wifi_gps" {{ 'selected' if e.rede_modo == 'wifi_gps' }}>{{ _('Pelo Wi-Fi do local ou pelo GPS') }}</option>
+      <option value="wifi" {{ 'selected' if e.rede_modo == 'wifi' }}>{{ _('Só pelo Wi-Fi do local') }}</option></select></div>
+    <button class="botao" type="submit">{{ _('Salvar') }}</button>
+  </form>
+  {% endif %}
+  <p class="ajuda">{{ _('Muitas operadoras trocam o IP de vez em quando (por exemplo, quando o roteador reinicia). Quando isso acontece, quem bater o ponto dentro da área pelo GPS faz a internet nova aparecer aqui para você aprovar; com IP fixo da operadora isso não acontece. Celulares podem usar IPv4 ou IPv6: se aparecer uma segunda internet do mesmo local, aprove também. O ponto guardado sem internet e enviado depois continua conferido pelo GPS.') }}</p>
+</div>
+{% endif %}
+
 {% if pode(u, 'dono') %}
 <form method="post" action="/painel/config/cerca" class="cartao" id="cerca">
   <input type="hidden" name="csrf" value="{{ csrf }}">

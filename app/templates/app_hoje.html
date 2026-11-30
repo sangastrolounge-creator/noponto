@@ -173,6 +173,7 @@
   var EXIGE_FOTO = {{ 'true' if exige_foto(e) else 'false' }};
   var FACIAL = {{ 'true' if facial_usa else 'false' }}, extra = {};
   var USA_GPS = {{ 'true' if gps_liberado(e) else 'false' }};
+  var USA_REDE = {{ 'true' if e.rede_modo and gps_liberado(e) else 'false' }};   // vale o Wi-Fi do local
   var botao = document.getElementById("bater"), ret = document.getElementById("retorno"),
       relogio = document.getElementById("relogio");
   // Diferença entre o fuso da empresa e o do celular (múltiplo de 15 min). Se a tela abriu guardada, sem
@@ -227,7 +228,7 @@
     });
   }
   botao.addEventListener("click", function () {
-    if (USA_GPS && !navigator.geolocation) { mostrar("erro", t("Este navegador não informa a localização. Abra pelo Chrome ou Safari.")); return; }
+    if (USA_GPS && !USA_REDE && !navigator.geolocation) { mostrar("erro", t("Este navegador não informa a localização. Abra pelo Chrome ou Safari.")); return; }
     botao.disabled = true;
     extra = {};
     function semRosto() {
@@ -349,16 +350,17 @@
     else enviar({ codigo: codigo });
   });
   function localizar(foto) {
-    if (!USA_GPS) { enviar({ foto: foto }); return; }
+    if (!USA_GPS || (USA_REDE && !navigator.geolocation)) { enviar({ foto: foto }); return; }
     mostrar("info", t("Obtendo sua localização…"));
     navigator.geolocation.getCurrentPosition(function (p) {
       enviar({ lat: p.coords.latitude, lng: p.coords.longitude, precisao: p.coords.accuracy, foto: foto });
     }, function (err) {
+      if (USA_REDE) { enviar({ foto: foto }); return; }   // sem GPS: o servidor confere pelo Wi-Fi do local
       var msg = t("Não foi possível obter sua localização. Tente de novo ao ar livre.");
       if (err.code === 1) msg = t("Você precisa permitir o acesso à localização para bater o ponto. Libere nas configurações do navegador e tente de novo.");
       if (err.code === 3) msg = t("O GPS demorou demais. Confira se a localização do celular está ligada e tente de novo.");
       mostrar("erro", msg); botao.disabled = false;
-    }, { enableHighAccuracy: true, timeout: 20000, maximumAge: 0 });
+    }, { enableHighAccuracy: true, timeout: USA_REDE ? 10000 : 20000, maximumAge: 0 });
   }
   {% if push_chave %}
   document.addEventListener("DOMContentLoaded", function () {
