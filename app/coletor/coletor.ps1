@@ -110,7 +110,10 @@ public static class DWCertificado {
     [DWCertificado]::Ligar()
 }
 
-function Para-Json($obj) { return [Text.Encoding]::UTF8.GetBytes(($obj | ConvertTo-Json -Depth 8 -Compress)) }
+function Para-Json($obj) {
+    # A vírgula impede o PowerShell de desmontar o byte[] num array de objetos.
+    return ,([Text.Encoding]::UTF8.GetBytes(($obj | ConvertTo-Json -Depth 8 -Compress)))
+}
 
 # ------------------------------------------------------------------ relógio (API do iDClass)
 function Relogio($cfg, [string]$comando, $corpo, [string]$sessao = '', [string]$extra = '', [switch]$Bruto) {
