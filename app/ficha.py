@@ -24,6 +24,7 @@ NIVEIS = {"funcionario": "Funcionário", "gerente": "Gerente", "gerente_geral": 
 CLASSIFICACOES = {"clt": ("Empregado CLT", "Carteira assinada"),
                   "aprendiz": ("Aprendiz", "Contrato de aprendizagem (14 a 24 anos)"),
                   "intermitente": ("Intermitente", "CLT, convocado por período e pago por hora"),
+                  "art8": ("CLT sem controle de jornada", "Nível superior e salário de 2,5 vezes o teto do INSS ou mais (EC 141, art. 8º)"),
                   "estagio": ("Estagiário", "Bolsa de estágio, sem carteira (Lei 11.788)"),
                   "pj": ("Prestador PJ", "Empresa ou MEI que emite nota: não entra na folha")}
 CLASSIFICACOES_US = {"w2": ("Empregado", "Recebe W-2"),

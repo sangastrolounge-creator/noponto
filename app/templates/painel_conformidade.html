@@ -21,7 +21,7 @@
   {% for i in c.itens %}
   <section class="cartao conf-item {{ i.situacao }}" id="c-{{ i.chave }}">
     <div class="conf-cabeca">
-      <span class="conf-selo {{ i.situacao }}" aria-hidden="true">{% if i.situacao == 'ok' %}✓{% elif i.situacao == 'atencao' %}!{% else %}✕{% endif %}</span>
+      <span class="conf-selo {{ i.situacao }}" aria-hidden="true">{% if i.situacao == 'ok' %}✓{% elif i.situacao == 'atencao' %}!{% elif i.situacao == 'info' %}i{% else %}✕{% endif %}</span>
       <div style="flex:1">
         <h3>{{ i.titulo|traduz }}</h3>
         <p>{{ i.resumo|traduz }}</p>
