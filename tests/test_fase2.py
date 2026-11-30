@@ -17,6 +17,7 @@ os.environ.pop("PUBLIC_URL", None)
 from fastapi.testclient import TestClient  # noqa: E402
 from sqlalchemy import select  # noqa: E402
 
+from app import folha_aceite  # noqa: E402
 from app import apuracao  # noqa: E402
 from app import db as banco  # noqa: E402
 from app import regras  # noqa: E402
@@ -267,17 +268,50 @@ def main():
     assert ana.get(f"/app/folha/{lb}").headers["location"] == "/app/folha"  # folha do colega não
     posta(ana, f"/app/folha/{la}", ta, acao="aceitar", senha="errada")
     assert "Senha incorreta" in ana.get(f"/app/folha/{la}").text
-    posta(bruno, f"/app/folha/{lb}", tb, acao="contestar", texto="na terça eu trabalhei")
+    tela_b = bruno.get(f"/app/folha/{lb}").text
+    assert "não tira o seu direito" in tela_b and f'value="{TER.isoformat()}"' in tela_b
+    posta(bruno, f"/app/folha/{lb}", tb, acao="contestar", texto="na terça eu trabalhei", dia=TER.isoformat())
     with SessionLocal() as db:
-        assert "não concordou com a folha" in db.scalar(select(Alerta).where(Alerta.tipo == "folha")).texto
+        alerta = db.scalar(select(Alerta).where(Alerta.tipo == "folha")).texto
+        assert "não concordou com a folha" in alerta and f"(dia {TER:%d/%m})" in alerta
+        lin_b = db.get(FechamentoLinha, lb)
+        assert lin_b.contestacao_dia == TER and lin_b.contestacao_em
+    assert "O gestor ainda não respondeu" in bruno.get(f"/app/folha/{lb}").text
+    tela = g.get("/painel/fechamento").text
+    assert "pediu revisão" in tela and f"/painel/fechamento/linha/{lb}/responder" in tela
+    posta(g, f"/painel/fechamento/linha/{lb}/responder", tg, texto="conferi a terça, está certa")
+    tela_b = bruno.get(f"/app/folha/{lb}").text
+    assert "Resposta de" in tela_b and "conferi a terça, está certa" in tela_b
+    assert f"/painel/fechamento/linha/{lb}/responder" not in g.get("/painel/fechamento").text
+    posta(g, f"/painel/fechamento/linha/{la}/responder", tg, texto="sem pedido")   # sem pedido: nada
+    with SessionLocal() as db:
+        assert not db.get(FechamentoLinha, la).resposta
     posta(ana, f"/app/folha/{la}", ta, acao="aceitar", senha="senha123")
     folha = ana.get(f"/app/folha/{la}").text
     assert "Assinada eletronicamente por Ana Souza" in folha and "Assinar a folha" not in folha
     posta(ana, f"/app/folha/{la}", ta, acao="contestar", texto="mudei de ideia")  # já assinou
     tela = g.get("/painel/fechamento").text
     assert "1 de 2" in tela and "na terça eu trabalhei" in tela
-    assert "Assinada eletronicamente" in g.get(f"/painel/folha?func={ids['Ana']}&de={SEG}&ate={SEX}").text
+    folha_g = g.get(f"/painel/folha?func={ids['Ana']}&de={SEG}&ate={SEX}").text
+    assert "Assinada eletronicamente" in folha_g and "Código de verificação" in folha_g
+    assert "confere com o assinado" in folha_g
     assert "folha assinada" in g.get("/painel/historico").text
+    with SessionLocal() as db:
+        lin_a = db.get(FechamentoLinha, la)
+        assert len(lin_a.aceite_codigo) == 64 and lin_a.aceite_aparelho
+        assert folha_aceite.codigo(db, lin_a) == lin_a.aceite_codigo   # o mesmo conteúdo dá o mesmo código
+        lin_a.trabalhado += 60                                            # dado mudado depois da assinatura
+        db.commit()
+    assert "os dados mudaram depois da assinatura" in g.get(f"/painel/folha?func={ids['Ana']}&de={SEG}&ate={SEX}").text
+    with SessionLocal() as db:
+        db.get(FechamentoLinha, la).trabalhado -= 60
+        db.commit()
+    # a empresa pode desligar o pedido de conferência
+    posta(g, "/painel/fechamento/conferencia", tg)
+    assert "Assinar a folha" not in bruno.get(f"/app/folha/{lb}").text
+    assert "conferência da folha" in g.get("/painel/historico").text
+    posta(g, "/painel/fechamento/conferencia", tg, ligar="1")
+    assert "Assinar a folha" in bruno.get(f"/app/folha/{lb}").text
 
     # ---- outra empresa não enxerga nada
     hh = novo()

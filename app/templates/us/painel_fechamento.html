@@ -58,8 +58,15 @@
   {% endif %}
 </div>
 
-<div class="cartao">
+<div class="cartao" id="fechados">
   <h2>{{ _('Períodos fechados') }}</h2>
+  <form method="post" action="/painel/fechamento/conferencia" style="margin-bottom:10px">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <label class="pequeno"><input type="checkbox" name="ligar" value="1" {{ 'checked' if e.folha_conferencia }} onchange="this.form.submit()">
+      {{ _('No fechamento, enviar a folha para cada colaborador conferir e assinar no app') }}</label>
+    <noscript><button class="botao mini claro" type="submit">{{ _('Salvar') }}</button></noscript>
+    <div class="ajuda">{{ _('Opcional para o colaborador: ele assina com a senha ou pede revisão de um dia. A lei não exige a assinatura, mas ela ajuda a comprovar as horas e economiza papel.') }}</div>
+  </form>
   {% if fechados %}
   <div class="rolagem"><table>
     <thead><tr><th>{{ _('Período') }}</th><th>{{ _('Fechado por') }}</th><th>{{ _('Folhas assinadas') }}</th><th></th></tr></thead>
@@ -71,7 +78,15 @@
       <td style="white-space:nowrap"><a href="/painel/fechamento?de={{ f.inicio.isoformat() }}&ate={{ f.fim.isoformat() }}">{{ _('{v1} a {v2}', v1=(f.inicio.strftime('%m/%d/%Y')), v2=(f.fim.strftime('%m/%d/%Y'))) }}</a></td>
       <td>{{ f.criado_por }}<br><span class="suave pequeno">{{ local(e, f.criado_em, '%m/%d/%Y %H:%M') }}</span></td>
       <td><span class="etiqueta {{ 'ok' if assinadas == f.linhas|length and assinadas else '' }}">{{ _('{v1} de {v2}', v1=(assinadas), v2=(f.linhas|length)) }}</span>
-        {% for l in contestadas %}<br><span class="pequeno"><span class="etiqueta erro">{{ _('contestou') }}</span> {{ l.usuario.primeiro_nome }}: {{ l.contestacao }}</span>{% endfor %}</td>
+        {% for l in contestadas %}<div class="pequeno" style="margin-top:6px"><span class="etiqueta erro">{{ _('pediu revisão') }}</span> {{ l.usuario.primeiro_nome }}{% if l.contestacao_dia %} ({{ l.contestacao_dia|fdata('%m/%d') }}){% endif %}: {{ l.contestacao }}
+          {% if l.aceite_em %}<span class="etiqueta ok">{{ _('assinou depois') }}</span>
+          {% elif l.resposta %}<br><span class="suave">{{ _('Resposta de {v1}:', v1=l.resposta_por) }} {{ l.resposta }}</span>
+          {% else %}<details><summary>{{ _('Responder') }}</summary>
+            <form method="post" action="/painel/fechamento/linha/{{ l.id }}/responder">
+              <input type="hidden" name="csrf" value="{{ csrf }}">
+              <input type="text" name="texto" maxlength="500" minlength="3" required placeholder="{{ _('Ex.: conferi e corrigi o dia 12 no banco de horas') }}">
+              <button class="botao mini" type="submit">{{ _('Enviar resposta') }}</button>
+            </form></details>{% endif %}</div>{% endfor %}</td>
       <td class="direita"><div class="acoes" style="justify-content:flex-end">
         <a class="botao mini claro" href="/painel/fechamento/resumo?de={{ f.inicio.isoformat() }}&ate={{ f.fim.isoformat() }}">{{ _('Resumo em PDF') }}</a>
         <a class="botao mini claro" href="/painel/fechamento/{{ f.id }}/planilha.csv">{{ _('Planilha para a folha (CSV)') }}</a>

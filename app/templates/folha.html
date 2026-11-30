@@ -182,6 +182,8 @@
   <p class="fp-declara">{{ _('Reconheço a exatidão e confirmo a frequência constante deste cartão.') }}</p>
   {% if linha and linha.aceite_em %}
   <p class="fp-assinado">{{ _('Assinada eletronicamente por {v1}', v1=(r.u.nome)) }} {{ _('em {v1}, com confirmação de senha (IP {v2}).', v1=(local(e, linha.aceite_em, '%d/%m/%Y às %H:%M')), v2=(linha.aceite_ip)) }}</p>
+  {% if codigo %}<p class="fp-assinado pequeno">{{ _('Código de verificação: {v1}', v1=codigo) }}{% if modo == 'gestor' %}
+    {% if confere %}<span class="etiqueta ok nao-imprime">{{ _('confere com o assinado') }}</span>{% elif confere == false %}<span class="etiqueta erro nao-imprime">{{ _('os dados mudaram depois da assinatura') }}</span>{% endif %}{% endif %}</p>{% endif %}
   {% endif %}
   <div class="fp-assinaturas">
     <div>{{ r.u.nome }}</div><div>{{ fp.empregador.nome }}</div>
@@ -196,27 +198,33 @@
 
   <div class="nao-imprime" style="margin-top:12px">
     {% if not (linha and linha.aceite_em) %}
-    {% if linha and linha.contestacao %}<p><span class="etiqueta erro">{{ _('Contestada') }}</span> {{ linha.contestacao }}</p>{% endif %}
+    {% if linha and linha.contestacao %}<p class="nao-imprime"><span class="etiqueta erro">{{ _('Revisão pedida') }}</span>{% if linha.contestacao_dia %} <b>{{ linha.contestacao_dia|fdata('%d/%m') }}:</b>{% endif %} {{ linha.contestacao }}</p>
+    {% if linha.resposta %}<p class="nao-imprime"><span class="etiqueta ok">{{ _('Resposta de {v1}', v1=linha.resposta_por) }}</span> {{ linha.resposta }}</p>
+    {% elif modo == 'app' %}<p class="suave pequeno nao-imprime">{{ _('O gestor ainda não respondeu.') }}</p>{% endif %}{% endif %}
     {% if not linha %}<p class="suave pequeno">{{ _('Esta folha ainda pode mudar: o período não foi fechado.') }}</p>
     {% elif modo == 'gestor' %}<p class="suave pequeno">{{ _('Aguardando a assinatura de {v1} no aplicativo.', v1=(r.u.primeiro_nome)) }}</p>{% endif %}
     {% endif %}
   </div>
 
-  {% if modo == 'app' and linha and not linha.aceite_em %}
+  {% if modo == 'app' and linha and not linha.aceite_em and e.folha_conferencia %}
   <div class="cartao nao-imprime">
     <h2>{{ _('Conferi e concordo') }}</h2>
     <p class="suave pequeno">{{ _('Confira os dias acima. Ao assinar, você confirma que as horas estão corretas.') }}</p>
+    <p class="suave pequeno">{{ _('Assinar é opcional e não tira o seu direito de questionar as horas depois. Se algo estiver errado, peça revisão em vez de assinar.') }}</p>
     <form method="post" action="/app/folha/{{ linha.id }}">
       <input type="hidden" name="csrf" value="{{ csrf }}">
       <div class="campo"><label for="senha">{{ _('Sua senha') }}</label><input type="password" id="senha" name="senha" required autocomplete="current-password"></div>
       <button class="botao" type="submit" name="acao" value="aceitar" style="width:100%">{{ _('Assinar a folha') }}</button>
     </form>
     <details style="margin-top:14px">
-      <summary>{{ _('Algo está errado') }}</summary>
+      <summary>{{ _('Algo está errado? Pedir revisão') }}</summary>
       <form method="post" action="/app/folha/{{ linha.id }}">
         <input type="hidden" name="csrf" value="{{ csrf }}">
+        <div class="campo"><label for="dia">{{ _('Qual dia?') }}</label><select id="dia" name="dia">
+          <option value="">{{ _('Mais de um dia ou o período todo') }}</option>
+          {% for d in dias_periodo or [] %}<option value="{{ d.isoformat() }}" {{ 'selected' if linha.contestacao_dia == d }}>{{ d|fdata('%d/%m') }}</option>{% endfor %}</select></div>
         <div class="campo"><label for="texto">{{ _('O que está errado?') }}</label><input type="text" id="texto" name="texto" maxlength="500" minlength="5" required value="{{ linha.contestacao }}" placeholder="{{ _('Ex.: no dia 12 eu saí às 18h, não às 17h') }}"></div>
-        <button class="botao claro" type="submit" name="acao" value="contestar">{{ _('Avisar o gestor') }}</button>
+        <button class="botao claro" type="submit" name="acao" value="contestar">{{ _('Pedir revisão') }}</button>
       </form>
     </details>
   </div>
