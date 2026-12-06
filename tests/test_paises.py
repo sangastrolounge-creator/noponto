@@ -88,8 +88,45 @@ def telas_usam_a_camada():
     assert not achados, "\n".join(achados)
 
 
+def paraguai():
+    """Fase 1 do Paraguai: módulo com o contrato, calendário da Lei 7.544/2025 e fora das telas."""
+    from app.paises import py
+    assert paises.codigo("py") == "PY" and paises.regras_de("PY") is py
+    assert (py.MOEDA, py.IDIOMA, py.FUSO) == ("PYG", "es", "America/Asuncion")
+    assert py.SEMANA_LIMITE_MIN == 48 * 60 and py.semana_limite_min(date(2027, 1, 4)) == 2880
+    assert py.JORNADA["noturna"] == (420, 2520) and py.JORNADA["mista"] == (450, 2700)
+    assert py.NOTURNO == ("20:00", "06:00") and py.EXTRA_PCT == {"util": 50, "feriado": 100}
+    f = dict(py.feriados(2027))
+    assert len(f) == 13, sorted(f)
+    assert f[date(2027, 5, 14)] == f[date(2027, 5, 15)] == "Independencia Nacional"
+    assert f[date(2027, 3, 25)] == "Jueves Santo" and f[date(2027, 3, 26)] == "Viernes Santo"   # Páscoa 28/3
+    assert f[date(2027, 6, 20)] == "Jura de la Constitución Nacional"
+    assert date(2027, 4, 21) not in f                                   # Tiradentes é do Brasil
+    assert py.calendario.movel(date(2027, 9, 29)) and not py.calendario.movel(date(2027, 5, 1))
+    assert py.facultativos(2027) == []
+    assert (date(2027, 6, 13), "Día del Padre") in py.comemorativas(2027)
+    assert py.inicio_semana(None, date(2027, 1, 7)) == date(2027, 1, 4)
+    # em preparo: fora das telas e sem apuração
+    assert "PY" in paises.PAISES and "PY" not in paises.PAISES_ATIVOS
+    try:
+        py.apurar(None, None, None, None)
+        raise AssertionError("o Paraguai não pode apurar antes da Fase 3")
+    except NotImplementedError:
+        pass
+    assert py.menores.regra(None, None, date(2027, 1, 4)) == (None, "")
+    assert py.salario_minimo.situacao(None, None, date(2027, 1, 4))["abaixo"] == []
+
+
+def master_nao_oferece_paraguai():
+    """Nenhuma empresa vai para o Paraguai pelo Master enquanto ele estiver em preparo."""
+    texto = (RAIZ / "app" / "master.py").read_text(encoding="utf-8")
+    assert "paises.PAISES)" not in texto and "in paises.PAISES " not in texto and "in paises.PAISES:" not in texto
+
+
 def main():
     contrato()
+    paraguai()
+    master_nao_oferece_paraguai()
     codigo()
     brasil_igual_ao_antigo()
     cadastro_vira_brasil()
