@@ -468,6 +468,9 @@ class Empresa(Base):
     # Parceiro (contador ou revenda) que trouxe a empresa e se ele pode baixar os relatórios de ponto.
     parceiro_id: Mapped[int | None] = mapped_column(Integer, nullable=True, index=True)
     contador_acesso: Mapped[bool] = mapped_column(Boolean, default=False)
+    # Ponto Workefood (app/workefood.py): id do cliente na nuvem do Workefood e se o módulo está ativo lá.
+    workefood_tenant: Mapped[str] = mapped_column(String(40), default="")
+    workefood_ativo: Mapped[bool] = mapped_column(Boolean, default=False)
     plano: Mapped[Plano | None] = relationship(lazy="joined")
     criado_em: Mapped[datetime] = mapped_column(DateTime, default=agora)
 

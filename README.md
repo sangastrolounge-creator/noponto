@@ -132,3 +132,20 @@ A localização do celular só funciona em **https**.
 - A localização vem do navegador do celular. Quem usa aplicativo de GPS falso consegue burlar.
 - É um controle gerencial. Não é um registrador de ponto homologado (REP-P, Portaria 671/2021).
 - Sem cobrança/planos e sem recuperação de senha por e-mail (o gestor gera novo link).
+
+## Ponto Workefood (módulo do Workefood)
+
+- `app/workefood.py`: o Data Worke vendido como módulo `ponto` do Workefood (PDV da mesma dona, repositório
+  `workefood-cloud`). Só Brasil. A nuvem do Workefood vende e cobra; aqui ela cria a empresa
+  (`POST /integracao/workefood/conta`, pelo id do tenant em `empresas.workefood_tenant`) e pede um link de
+  uso único de 2 minutos que abre o painel já logado como o dono (`POST /integracao/workefood/entrar` →
+  `GET /integracao/workefood/sso/<token>`). Chamadas assinadas com HMAC (`X-Workefood-Assinatura`) com
+  `WORKEFOOD_SEGREDO` (o `PONTO_SEGREDO` da nuvem). Sem o segredo as rotas dão 404.
+- Módulo ativo = empresa cortesia. Módulo retirado = vence na hora (carência normal; o ponto da equipe segue).
+  A tela Assinatura dessas empresas não cobra: manda para a área do cliente do Workefood.
+- Marca: parceiro de marca própria "Ponto Workefood" (cor #F58634) no domínio `WORKEFOOD_DOMINIO`
+  (ponto.workefood.com.br), criado sozinho na primeira conta. O logo se envia em Master → Parceiros.
+  O domínio chega aqui pelo Caddy do Workefood, ligado à rede `turno-app_default`
+  (`workefood-cloud/infra/docker-compose.ponto.yml`); o Traefik não vê esse endereço.
+- `core.base_url`: no domínio de uma marca própria, os links (convites, WhatsApp) saem no domínio da marca.
+- Teste: `tests/test_workefood.py`.

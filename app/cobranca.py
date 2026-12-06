@@ -209,6 +209,10 @@ def atualizar_pendentes(db: Session, e: Empresa):
 def assinatura(request: Request, u: Usuario = Depends(gestor_logado),
                db: Session = Depends(get_db)):
     e = u.empresa
+    from . import workefood
+    if workefood.da_workefood(e):   # Ponto Workefood: quem cobra é a nuvem do Workefood
+        return render(request, "workefood_assinatura.html", u=u, e=e, aba="assinatura",
+                      usados=funcionarios_ativos(db, e.id), url_cliente=workefood.url_cliente())
     atualizar_pendentes(db, e)
     aberta = db.scalar(select(Pagamento).where(
         Pagamento.empresa_id == e.id, Pagamento.status.in_(("pendente", "vencido")),

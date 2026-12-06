@@ -23,7 +23,7 @@ from starlette.middleware.sessions import SessionMiddleware
 
 from . import core
 from . import db as banco
-from . import crescimento, entrada, parceiros, rep
+from . import crescimento, entrada, parceiros, rep, workefood
 from . import setores as setores_mod
 from .paises import alterdata  # noqa: E402
 from .paises import dominio  # noqa: E402
@@ -160,6 +160,7 @@ app.include_router(ajuda.rota)
 app.include_router(empresa_teste.rota)
 app.include_router(relogio_afd.rota)
 app.include_router(vendedor.rota)
+app.include_router(workefood.rota)   # Ponto Workefood: conta e entrada pela nuvem do Workefood
 # Rotas só das empresas dos EUA (empresa de outro país recebe 404)
 from .paises.us import descanso as _us_descanso, escala_justa as _us_fw  # noqa: E402
 from .paises.us import pto as _us_pto, salario_minimo as _us_sm, telas as _us_telas  # noqa: E402

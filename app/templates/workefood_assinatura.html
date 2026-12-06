@@ -1,0 +1,12 @@
+{% extends "painel_base.html" %}
+{% block conteudo %}
+{% set s = situacao(e) %}
+<div class="cabecalho"><div><h1>{{ _('Assinatura') }}</h1><p class="suave" style="margin:0">{{ _('O Ponto Workefood faz parte da sua assinatura do Workefood.') }}</p></div></div>
+{% if s == 'cortesia' %}
+<div class="alerta">{{ _('Módulo ativo. A cobrança vem junto com a mensalidade do Workefood; aqui não há nada a pagar.') }}</div>
+{% else %}
+<div class="aviso erro"><strong>{{ _('O módulo Ponto Workefood não está ativo na sua assinatura.') }}</strong> {{ _('O painel fica fechado até você contratar o módulo de novo. O ponto dos funcionários continua sendo registrado, e nada foi apagado.') }}</div>
+{% endif %}
+<p><a class="botao" href="{{ url_cliente }}" target="_blank" rel="noopener">{{ _('Abrir a área do cliente do Workefood') }}</a></p>
+<p class="pequeno suave">{{ _('Funcionários ativos: {v1}', v1=usados) }}</p>
+{% endblock %}
