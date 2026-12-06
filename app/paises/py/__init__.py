@@ -1,7 +1,7 @@
 """Regras do Paraguai (em preparo): Código do Trabalho (Lei 213/93), feriados da Lei 7.544/2025.
 
-Fase 1 do plano: o país existe, com moeda, idioma, fuso, limites de jornada e calendário, mas fica
-fora das telas (paises.EM_PREPARO) até a apuração própria ficar pronta. Nenhuma empresa pode ser
+Fases 1 a 3 do plano: moeda, idioma, fuso, limites de jornada, calendário e apuração (apuracao.py). O
+país fica fora das telas (paises.EM_PREPARO) até as telas próprias ficarem prontas (Fase 6). Nenhuma empresa pode ser
 posta no Paraguai antes disso, para não cair nas regras do Brasil.
 
 Jornada (Código do Trabalho): diurna das 6h às 20h, até 8 h por dia e 48 h por semana; noturna das
@@ -9,7 +9,7 @@ Jornada (Código do Trabalho): diurna das 6h às 20h, até 8 h por dia e 48 h po
 feriado. Sem banco de horas até um advogado confirmar."""
 from ...apuracao import inicio_semana as _inicio_semana_br
 from ...apuracao import periodo_aberto as _periodo_aberto_br
-from . import calendario, escala_justa, menores, salario_minimo  # noqa: F401
+from . import apuracao, calendario, escala_justa, menores, salario_minimo  # noqa: F401
 
 CODIGO = "PY"
 NOME = "Paraguai"
@@ -58,7 +58,7 @@ def periodo_sugerido(db, e):
     return ini, min(fim_mes, hoje)
 
 
-CHAVES_RESUMO = ("trabalhado", "noturno", "extra_normal", "extra_especial", "falta_min", "faltas")
+CHAVES_RESUMO = apuracao.CHAVES
 TIPOS_PEDIDO_AUSENCIA = ("atestado", "ferias", "abono", "outro")
 
 
@@ -67,11 +67,11 @@ def ao_reabrir(db, f):
 
 
 def apurar(db, e, ini, fim, usuario_id=None):
-    raise NotImplementedError("Paraguai em preparo: a apuração entra na Fase 3.")
+    return apuracao.apurar(db, e, ini, fim, usuario_id)
 
 
 def fechar(db, e, ini, fim, autor):
-    raise NotImplementedError("Paraguai em preparo: o fechamento entra na Fase 3.")
+    return apuracao.fechar(db, e, ini, fim, autor)
 
 
 def calcular_folha(*args, **kwargs):
