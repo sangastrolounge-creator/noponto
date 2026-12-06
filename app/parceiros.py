@@ -20,13 +20,14 @@ from sqlalchemy.orm import Session
 
 from . import db as banco
 from . import regras
-from .core import (Redirecionar, admin_logado, avisar, celular_limpo, conferir_senha,
+from .core import (so_brasil, Redirecionar, admin_logado, avisar, celular_limpo, conferir_senha,
                    dentro_do_limite, email_valido, exigir_csrf, gerar_hash, gestor_logado, ip, ir,
                    log, render, situacao)
 from .db import Comissao, Empresa, Pagamento, Parceiro, SessionLocal, Usuario, get_db
 
 rota = APIRouter()
 CSRF = [Depends(exigir_csrf)]
+BR = [Depends(so_brasil)]   # leis só do Brasil (core.so_brasil)
 
 # (nível, nome, clientes pagantes a partir de, % de comissão)
 NIVEIS = [(1, "Indicador", 0, 15), (2, "Parceiro", 4, 20), (3, "Parceiro Pro", 11, 25),
@@ -358,7 +359,7 @@ def contador_email(request: Request, email: str = Form(""), u: Usuario = Depends
     return ir("/painel/config#contador")
 
 
-@rota.post("/painel/config/alterdata", dependencies=CSRF)
+@rota.post("/painel/config/alterdata", dependencies=CSRF + BR)
 async def config_alterdata(request: Request, u: Usuario = Depends(gestor_logado), db: Session = Depends(get_db)):
     """Códigos do Alterdata DP para gerar o arquivo de movimento do fechamento."""
     import json
@@ -382,7 +383,7 @@ async def config_alterdata(request: Request, u: Usuario = Depends(gestor_logado)
     return ir("/painel/config#alterdata")
 
 
-@rota.post("/painel/config/dominio", dependencies=CSRF)
+@rota.post("/painel/config/dominio", dependencies=CSRF + BR)
 async def config_dominio(request: Request, u: Usuario = Depends(gestor_logado), db: Session = Depends(get_db)):
     """Rubricas da Domínio Folha para gerar o arquivo de lançamentos do fechamento."""
     import json
@@ -406,7 +407,7 @@ async def config_dominio(request: Request, u: Usuario = Depends(gestor_logado), 
     return ir("/painel/config#dominio")
 
 
-@rota.post("/painel/config/mastermaq", dependencies=CSRF)
+@rota.post("/painel/config/mastermaq", dependencies=CSRF + BR)
 async def config_mastermaq(request: Request, u: Usuario = Depends(gestor_logado), db: Session = Depends(get_db)):
     """Eventos do MasterFolha (Mastermaq) para gerar o PONTO.TXT do fechamento."""
     import json

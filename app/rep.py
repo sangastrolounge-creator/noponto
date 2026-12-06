@@ -27,13 +27,14 @@ from sqlalchemy.orm import Session
 
 from . import db as banco
 from . import regras
-from .core import (Redirecionar, admin_logado, avisar, exigir_csrf, gestor_logado, ir, log, pode, restrito,
+from .core import (so_brasil, Redirecionar, admin_logado, avisar, exigir_csrf, gestor_logado, ir, log, pode, restrito,
                    render, usuario_logado)
 from .db import (Batida, Config, DadosRH, Empresa, RegistroRep, SessionLocal, Turno, Usuario,
                  get_db)
 
 rota = APIRouter()
 CSRF = [Depends(exigir_csrf)]
+BR = [Depends(so_brasil)]   # leis só do Brasil (core.so_brasil)
 PASTA_CERT = banco.PASTA_DADOS / "certificados"
 CERTS = {"empresa": "e-CNPJ do desenvolvedor (assina comprovantes, AFD e AEJ)",
          "legal": "e-CPF do responsável legal (assina o Atestado Técnico)",
@@ -621,7 +622,7 @@ def _periodo(e: Empresa, ini: str, fim: str) -> tuple[date, date]:
     return i, min(f, hoje)
 
 
-@rota.get("/painel/portaria671")
+@rota.get("/painel/portaria671", dependencies=BR)
 def tela(request: Request, u: Usuario = Depends(gestor_logado), db: Session = Depends(get_db)):
     e = u.empresa
     equipe = list(db.scalars(select(Usuario).where(Usuario.empresa_id == e.id, Usuario.ativo.is_(True),
@@ -636,7 +637,7 @@ def tela(request: Request, u: Usuario = Depends(gestor_logado), db: Session = De
                   doc_ok=len(digitos(e.cpf_cnpj)) in (11, 14))
 
 
-@rota.post("/painel/portaria671", dependencies=CSRF)
+@rota.post("/painel/portaria671", dependencies=CSRF + BR)
 def salvar_empresa(request: Request, cpf_cnpj: str = Form(""), rep_cno: str = Form(""),
                    rep_cpf_resp: str = Form(""), rep_local: str = Form(""),
                    u: Usuario = Depends(gestor_logado), db: Session = Depends(get_db)):
@@ -660,7 +661,7 @@ def salvar_empresa(request: Request, cpf_cnpj: str = Form(""), rep_cno: str = Fo
     return ir("/painel/portaria671")
 
 
-@rota.get("/painel/portaria671/{arquivo}")
+@rota.get("/painel/portaria671/{arquivo}", dependencies=BR)
 def baixar(arquivo: str, request: Request, ini: str = "", fim: str = "",
            u: Usuario = Depends(gestor_logado), db: Session = Depends(get_db)):
     e = u.empresa
