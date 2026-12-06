@@ -178,12 +178,15 @@ app.include_router(caixa.rota)
 app.include_router(rede_wifi.rota)   # ponto pela internet (IP) do local
 from .paises.py import reop as _py_reop  # noqa: E402
 app.include_router(_py_reop.rota)    # Paraguai: planilha do REOP e horas do mês
+from .paises.py import telas as _py_telas  # noqa: E402
+app.include_router(_py_telas.rota)   # Paraguai: página do mês e empresa de teste
 app.mount("/midia", StaticFiles(directory=vendas.MIDIA_DIR), name="midia")
 
 templates.env.globals.update(
     vendedor_ligado=vendedor.ligado,
     ajuda_disponivel=ajuda.disponivel,
     empresa_teste_id=empresa_teste.empresa_id,
+    paraguai_teste_id=lambda: _paraguai_teste_id(),
     alterdata_cfg=alterdata.config,
     whatsapp_ponto_numero=ponto_whatsapp.numero_exibido,
     whatsapp_ponto_link=ponto_whatsapp.link,
@@ -224,6 +227,12 @@ text-align:center;color:#1d2140"><h1 style="font-size:1.3rem">Disponível pelo s
 <p style="color:#5b607a;line-height:1.5">A contratação e a gestão do plano da empresa são feitas pelo site do
 Data Worke, num computador ou no navegador. No aplicativo você entra e usa o ponto, a escala e os relatórios.</p>
 <p><a href="javascript:history.back()" style="color:#4f6bf5">Voltar</a></p></body></html>"""
+
+
+def _paraguai_teste_id():
+    from .paises.py import telas as t
+    with SessionLocal() as db:
+        return t.empresa_teste_id(db)
 
 
 @app.middleware("http")

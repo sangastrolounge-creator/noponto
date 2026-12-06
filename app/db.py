@@ -716,6 +716,19 @@ class Totem(Base):
     local: Mapped[Local | None] = relationship()
 
 
+class MotivoExtra(Base):
+    """Paraguai: por que houve hora extra naquele dia (a extra é excepcional no Código do Trabalho;
+    sem motivo, a extra repetida pode ser lida como jornada normal disfarçada)."""
+    __tablename__ = "motivos_extra"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    empresa_id: Mapped[int] = mapped_column(ForeignKey("empresas.id"), index=True)
+    usuario_id: Mapped[int] = mapped_column(ForeignKey("usuarios.id", ondelete="CASCADE"), index=True)
+    dia: Mapped[date] = mapped_column(Date)
+    texto: Mapped[str] = mapped_column(String(200), default="")
+    por: Mapped[str] = mapped_column(String(120), default="")
+    em: Mapped[datetime] = mapped_column(DateTime, default=agora)
+
+
 class RedeWifi(Base):
     """Internet de um local (o IP público do Wi-Fi). Com a conferência por rede ligada, o ponto pelo celular
     vale quando chega por uma rede aprovada (rede_wifi.py). aprovada=False: vista num ponto dentro da área,

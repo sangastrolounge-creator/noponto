@@ -115,7 +115,8 @@ def paraguai():
 def master_nao_oferece_paraguai():
     """Nenhuma empresa vai para o Paraguai pelo Master enquanto ele estiver em preparo."""
     texto = (RAIZ / "app" / "master.py").read_text(encoding="utf-8")
-    assert "paises.PAISES)" not in texto and "in paises.PAISES " not in texto and "in paises.PAISES:" not in texto
+    assert "if pais and pais in paises.PAISES_ATIVOS and pais != alvo.pais" in texto   # troca de país da empresa
+    assert '/entrar", PAISES=paises.PAISES_ATIVOS' in texto                            # lista na tela da empresa
 
 
 def terceiro_pais_nao_cai_no_brasil():

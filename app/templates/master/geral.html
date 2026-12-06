@@ -33,6 +33,22 @@
 </div>
 {% endif %}
 
+{% if 'suporte' in u.areas_master %}{% set ptid = paraguai_teste_id() %}
+<div class="cartao" id="paraguai-teste">
+  <h2 style="margin-top:0">{{ _('Empresa de teste do Paraguai') }}</h2>
+  <p class="suave">{{ _('O Paraguai ainda não está liberado para clientes. Esta bodega fictícia em Assunção, com três funcionários, serve para conferir as telas e as regras do país antes da liberação.') }}</p>
+  <div class="acoes">
+    {% if ptid %}
+    <form method="post" action="/master/empresas/{{ ptid }}/entrar" class="inline"><input type="hidden" name="csrf" value="{{ csrf }}">
+      <button class="botao" type="submit">{{ _('Entrar na empresa de teste do Paraguai') }}</button></form>
+    {% else %}
+    <form method="post" action="/master/paraguai-teste" class="inline"><input type="hidden" name="csrf" value="{{ csrf }}">
+      <button class="botao" type="submit">{{ _('Criar a empresa de teste do Paraguai') }}</button></form>
+    {% endif %}
+  </div>
+</div>
+{% endif %}
+
 <div class="cartao">
   <form method="get" action="/master" class="linha-form" style="margin-bottom:14px">
     <div><label for="q">{{ _('Buscar') }}</label><input type="text" id="q" name="q" value="{{ q }}" placeholder="{{ _('Empresa ou e-mail') }}"></div>
