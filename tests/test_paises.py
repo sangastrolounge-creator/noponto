@@ -108,11 +108,6 @@ def paraguai():
     assert py.inicio_semana(None, date(2027, 1, 7)) == date(2027, 1, 4)
     # em preparo: fora das telas e sem apuração
     assert "PY" in paises.PAISES and "PY" not in paises.PAISES_ATIVOS
-    try:
-        py.apurar(None, None, None, None)
-        raise AssertionError("o Paraguai não pode apurar antes da Fase 3")
-    except NotImplementedError:
-        pass
     assert py.menores.regra(None, None, date(2027, 1, 4)) == (None, "")
     assert py.salario_minimo.situacao(None, None, date(2027, 1, 4))["abaixo"] == []
 

@@ -1,0 +1,108 @@
+"""Paraguai, fase 3: apuração pelo Código do Trabalho (jornada diurna, noturna e mista pelas
+marcações, limites por dia e semana, extra de 50% e de 100% em feriado, extra recorrente).
+Rodar da raiz: python tests/test_paraguai.py"""
+import os
+import sys
+import tempfile
+import types
+from datetime import date, datetime, timedelta
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+tmp = tempfile.mkdtemp()
+os.environ.update({"DATABASE_URL": f"sqlite:///{tmp}/teste.db".replace("\\", "/"),
+                   "SECRET_KEY": "teste", "IDIOMA_PADRAO": "pt", "SEM_AGENDADOR": "1"})
+for k in ("ANTHROPIC_API_KEY", "ADMIN_EMAIL"):
+    os.environ.pop(k, None)
+sys.modules["anthropic"] = types.SimpleNamespace(Anthropic=lambda **kw: None)
+
+from app import paises, regras  # noqa: E402
+from app.db import Batida, Empresa, Feriado, FechamentoLinha, SessionLocal, Usuario, criar_tabelas  # noqa: E402
+from app.paises.py import apuracao as ap  # noqa: E402
+
+SEG = date(2027, 1, 4)
+
+
+def puras():
+    assert ap.tipo_jornada(480, 0) == "diurna" and ap.tipo_jornada(420, 420) == "noturna"
+    assert ap.tipo_jornada(480, 120) == "mista" and ap.tipo_jornada(0, 0) == ""
+    assert ap.dividir_dia("diurna", 540, 0, 2880) == (480, 60)
+    assert ap.dividir_dia("mista", 480, 0, 2700) == (450, 30)
+    assert ap.dividir_dia("noturna", 480, 0, 2520) == (420, 60)
+    assert ap.dividir_dia("diurna", 480, 2700, 2880) == (180, 300)     # passa do limite da semana
+    e = Empresa(fuso="America/Asuncion")
+    utc = lambda d, h, m=0: regras.para_utc(e, datetime(d.year, d.month, d.day, h, m))  # noqa: E731
+    assert ap.minutos_noturnos(e, utc(SEG, 14), utc(SEG, 22)) == 120
+    assert ap.minutos_noturnos(e, utc(SEG, 22), utc(SEG + timedelta(days=1), 6)) == 480
+    assert ap.minutos_noturnos(e, utc(SEG, 5), utc(SEG, 13)) == 60
+
+
+def main():
+    puras()
+    criar_tabelas()
+    regras.hoje = lambda e=None: date(2027, 2, 1)
+    regras.agora_local = lambda e=None: datetime(2027, 2, 1, 12, 0)
+    with SessionLocal() as db:
+        e = Empresa(nome="Bodega Asunción", pais="PY", fuso="America/Asuncion", tolerancia_dia_min=5)
+        db.add(e)
+        db.flush()
+        assert paises.regras_de(e).CODIGO == "PY"
+        pessoas = {}
+        for nome in ("Ana", "Bruno", "Carla"):
+            u = Usuario(empresa_id=e.id, nome=nome, papel="funcionario", na_escala=True)
+            db.add(u)
+            db.flush()
+            pessoas[nome] = u
+
+        def turno(nome, d, h_ini, horas):
+            ini = regras.para_utc(e, datetime(d.year, d.month, d.day, h_ini))
+            db.add(Batida(empresa_id=e.id, usuario_id=pessoas[nome].id, tipo="entrada", momento=ini, dia=d))
+            db.add(Batida(empresa_id=e.id, usuario_id=pessoas[nome].id, tipo="saida",
+                          momento=ini + timedelta(hours=horas), dia=d))
+
+        # Ana: diurna de 9 h, mista de 8 h (14h–22h), noturna de 8 h (22h–6h) e 4 h num feriado
+        turno("Ana", SEG, 8, 9)
+        turno("Ana", SEG + timedelta(days=1), 14, 8)
+        turno("Ana", SEG + timedelta(days=2), 22, 8)
+        db.add(Feriado(empresa_id=e.id, data=SEG + timedelta(days=3), nome="Feriado de teste"))
+        turno("Ana", SEG + timedelta(days=3), 8, 4)
+        # Bruno: 8 h diurnas de segunda a sábado (48 h, no limite) e mais 4 h no domingo
+        for i in range(6):
+            turno("Bruno", SEG + timedelta(days=i), 7, 8)
+        turno("Bruno", SEG + timedelta(days=6), 7, 4)
+        # Carla: 9 h numa segunda de cada uma de três semanas
+        for i in range(3):
+            turno("Carla", SEG + timedelta(weeks=i), 7, 9)
+        db.commit()
+
+        r = {x["u"].nome: x for x in paises.regras_de(e).apurar(db, e, SEG, SEG + timedelta(days=6))}
+        ana = r["Ana"]
+        dias = {x["dia"]: x for x in ana["dias"]}
+        assert [dias[SEG + timedelta(days=i)]["tipo"] for i in range(3)] == ["diurna", "mista", "noturna"]
+        assert (dias[SEG]["regular"], dias[SEG]["extra"]) == (480, 60)
+        assert (dias[SEG + timedelta(days=1)]["regular"], dias[SEG + timedelta(days=1)]["extra"]) == (450, 30)
+        assert dias[SEG + timedelta(days=1)]["noturno"] == 120
+        assert (dias[SEG + timedelta(days=2)]["regular"], dias[SEG + timedelta(days=2)]["extra"]) == (420, 60)
+        assert dias[SEG + timedelta(days=3)]["extra_especial"] == 240 and dias[SEG + timedelta(days=3)]["regular"] == 0
+        assert (ana["extra_normal"], ana["extra_especial"], ana["feriado_min"]) == (150, 240, 240)
+        assert ana["trabalhado"] == 9 * 60 + 8 * 60 + 8 * 60 + 4 * 60 and ana["noturno"] == 600
+        bruno = r["Bruno"]
+        assert (bruno["regular"], bruno["extra_normal"]) == (48 * 60, 240), (bruno["regular"], bruno["extra_normal"])
+        assert not bruno["extra_recorrente"]
+
+        # o mês: Carla fez extra em 3 semanas
+        mes = {x["u"].nome: x for x in paises.regras_de(e).apurar(db, e, date(2027, 1, 1), date(2027, 1, 31))}
+        assert mes["Carla"]["semanas_com_extra"] == 3 and mes["Carla"]["extra_recorrente"]
+        assert mes["Carla"]["extra_normal"] == 180
+
+        # fechamento grava as linhas
+        f = paises.regras_de(e).fechar(db, e, SEG, SEG + timedelta(days=6), "Gestor")
+        db.commit()
+        linhas = {ln.usuario_id: ln for ln in db.query(FechamentoLinha).filter_by(fechamento_id=f.id)}
+        la = linhas[pessoas["Ana"].id]
+        assert (la.extra_normal, la.extra_especial, la.noturno, la.regular) == (150, 240, 600, 480 + 450 + 420)
+    print("ok: apuração do Paraguai")
+
+
+if __name__ == "__main__":
+    main()
