@@ -117,7 +117,7 @@
   ('fechamento', '/painel/folha', _('Folha de ponto'), 'folha', 'fechamento', 0, false),
   ('ponto', '/painel/ponto/problemas', _('Pendências de ponto'), 'pendencias', 'locais', n_problemas, false),
   ('hoje', '/painel/avisos', _('Avisos'), 'avisos', 'hoje', alertas|length, false),
-] + ([] if pais == 'US' else [('ausencias', '/painel/ferias', _('Férias'), 'ferias', 'ausencias', 0, false)]) + [
+] + ([] if pais != 'BR' else [('ausencias', '/painel/ferias', _('Férias'), 'ferias', 'ausencias', 0, false)]) + [
   ('fechamento', '/painel/fechamento', _('Fechamento'), 'fechamento', 'fechamento', 0, false),
   ('pagamento', '/painel/pagamento', _('Folha de pagamento'), 'pagamento', 'pagamento', 0, false),
   ('ponto', '/painel/relatorios', _('Relatórios'), 'relatorios', 'relatorios', 0, false),

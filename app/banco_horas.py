@@ -118,7 +118,7 @@ def montar(db: Session, e, setor: str = "") -> dict:
 
 
 def _pode(e) -> bool:
-    return (e.pais or "BR") != "US"
+    return paises.e_brasil(e)   # banco de horas: só Brasil (no Paraguai, desligado até parecer jurídico)
 
 
 @rota.get("/painel/fechamento/banco-horas")

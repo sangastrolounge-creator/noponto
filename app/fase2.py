@@ -85,7 +85,7 @@ def ausencias(request: Request, ano: int = 0, u: Usuario = Depends(gestor_logado
 
 def _ausencias_eua(db: Session, e, lista) -> dict:
     """EUA: saldos de sick leave/PTO e quanto cada pedido pendente vai usar."""
-    if e.pais != "US":
+    if not paises.e_eua(e):
         return {}
     from .paises.us import pto
     return dict(saldos=pto.saldos(db, e.id),
