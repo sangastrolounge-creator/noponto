@@ -9,7 +9,7 @@ Jornada (Código do Trabalho): diurna das 6h às 20h, até 8 h por dia e 48 h po
 feriado. Sem banco de horas até um advogado confirmar."""
 from ...apuracao import inicio_semana as _inicio_semana_br
 from ...apuracao import periodo_aberto as _periodo_aberto_br
-from . import apuracao, calendario, escala_justa, menores, salario_minimo  # noqa: F401
+from . import apuracao, calendario, escala_justa, ferias, menores, salario_minimo  # noqa: F401
 
 CODIGO = "PY"
 NOME = "Paraguai"
