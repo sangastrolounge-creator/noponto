@@ -3,14 +3,18 @@
 O país pertence à empresa (Empresa.pais, escolhido no cadastro) e decide as regras
 trabalhistas, os feriados, os períodos, a folha e a cobrança. As telas pedem as regras com
 regras_de(empresa) e chamam as funções do contrato abaixo, nunca um módulo de regra direto.
-Cada país é um módulo deste pacote (br.py, us/) que cumpre o mesmo contrato.
+Cada país é um módulo deste pacote (br.py, us/, py/) que cumpre o mesmo contrato.
 
 Idioma é outra coisa: português, inglês e espanhol valem para qualquer país."""
 import os
 from importlib import import_module
 
 PADRAO = "BR"
-PAISES = {"BR": "Brasil", "US": "Estados Unidos"}
+PAISES = {"BR": "Brasil", "US": "Estados Unidos", "PY": "Paraguai"}
+# Países com o módulo de regras em construção: existem para os testes, mas ficam fora das telas
+# (cadastro, Master, planos) até a apuração própria ficar pronta. Ver app/paises/py/.
+EM_PREPARO = {"PY"}
+PAISES_ATIVOS = {k: v for k, v in PAISES.items() if k not in EM_PREPARO}
 
 # O que todo país precisa oferecer (conferido pelos testes).
 CONTRATO = (

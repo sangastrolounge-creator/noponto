@@ -131,7 +131,7 @@ def _detalhe(request: Request, u: Usuario, db: Session, empresa_id: int,
         request, "master/empresa.html", u=u, e=u.empresa, aba="master", sub="geral", alvo=alvo,
         dono=_dono(db, alvo.id), planos=_todos_os_planos(db, alvo.id), senha_temp=senha_temp,
         pers=plano_personalizado(db, alvo.id), locais=1 + len(_locais(db, alvo.id)),
-        entrar_url=f"{base_url(request)}/entrar", PAISES=paises.PAISES,
+        entrar_url=f"{base_url(request)}/entrar", PAISES=paises.PAISES_ATIVOS,
         pagamentos=list(db.scalars(select(Pagamento).where(Pagamento.empresa_id == alvo.id)
                                    .order_by(Pagamento.criado_em.desc()).limit(50))),
         numeros={"equipe": funcionarios_ativos(db, alvo.id),
@@ -173,7 +173,7 @@ def empresa_dados(empresa_id: int, request: Request, u: Usuario = Depends(admin_
                   db: Session = Depends(get_db), plano: int = Form(0),
                   isenta: str = Form(""), obs: str = Form(""), pais: str = Form("")):
     alvo = _empresa(db, empresa_id)
-    if pais and pais in paises.PAISES and pais != alvo.pais:
+    if pais and pais in paises.PAISES_ATIVOS and pais != alvo.pais:
         # Trocar o país muda as leis do ponto: só antes do primeiro fechamento e nunca a do dono.
         if alvo.id == u.empresa_id or db.scalar(select(Fechamento.id).where(
                 Fechamento.empresa_id == alvo.id).limit(1)):
@@ -357,7 +357,7 @@ def planos(request: Request, u: Usuario = Depends(admin_logado), db: Session = D
     em_uso = dict(db.execute(select(Empresa.plano_id, func.count()).where(
         Empresa.plano_id.is_not(None)).group_by(Empresa.plano_id)).all())
     return render(request, "master/planos.html", u=u, e=u.empresa, aba="master", sub="planos",
-                  planos=_todos_os_planos(db), em_uso=em_uso, PAISES=paises.PAISES)
+                  planos=_todos_os_planos(db), em_uso=em_uso, PAISES=paises.PAISES_ATIVOS)
 
 
 def _ler_plano(p: Plano, nome: str, preco: str, limite: int, descricao: str,
@@ -422,7 +422,7 @@ def plano_novo(request: Request, u: Usuario = Depends(admin_logado),
                                  com_escala=com_escala, com_fechamento=com_fechamento, com_rh=com_rh,
                                  com_totem=com_totem, com_gerentes=com_gerentes, com_cmo=com_cmo,
                                  v2=recursos_v2))
-    p.pais = pais if pais in paises.PAISES else "BR"
+    p.pais = pais if pais in paises.PAISES_ATIVOS else "BR"
     if erro:
         avisar(request, erro, "erro")
     else:
@@ -456,7 +456,7 @@ def plano_salvar(plano_id: int, request: Request, u: Usuario = Depends(admin_log
                                  com_escala=com_escala, com_fechamento=com_fechamento, com_rh=com_rh,
                                  com_totem=com_totem, com_gerentes=com_gerentes, com_cmo=com_cmo,
                                  v2=recursos_v2))
-    p.pais = pais if pais in paises.PAISES else (p.pais or "BR")
+    p.pais = pais if pais in paises.PAISES_ATIVOS else (p.pais or "BR")
     if erro:
         db.rollback()
         avisar(request, erro, "erro")
