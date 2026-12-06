@@ -105,7 +105,7 @@ EXTRAS = ["atestado médico", "férias", "licença", "afastamento (inss)", "falt
 IGUAIS = {"Turno+", "No Ponto", "WhatsApp", "Pix", "PIN", "PDF", "CSV", "QR Code", "Master", "R$", "DSR",
           "Tiradentes", "Natal", "Finados", "Confraternização Universal", "Independência do Brasil",
           "Nossa Senhora Aparecida", "Proclamação da República", "Consciência Negra", "Sexta-feira Santa",
-          "Dia do Trabalho", "Asaas", "Google Maps"}
+          "Dia do Trabalho", "Asaas", "Google Maps", "Workefood", "Ponto Workefood"}
 
 
 def todos() -> dict[str, list[str]]:
