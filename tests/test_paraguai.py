@@ -1,6 +1,7 @@
 """Paraguai, fase 3: apuração pelo Código do Trabalho (jornada diurna, noturna e mista pelas
 marcações, limites por dia e semana, extra de 50% e de 100% em feriado, extra recorrente).
 Rodar da raiz: python tests/test_paraguai.py"""
+import io
 import os
 import sys
 import tempfile
@@ -17,7 +18,7 @@ for k in ("ANTHROPIC_API_KEY", "ADMIN_EMAIL"):
 sys.modules["anthropic"] = types.SimpleNamespace(Anthropic=lambda **kw: None)
 
 from app import paises, regras  # noqa: E402
-from app.db import (Ausencia, Batida, Empresa, Feriado, FechamentoLinha, SessionLocal, Usuario,  # noqa: E402
+from app.db import (Ausencia, Batida, Empresa, Feriado, FechamentoLinha, SessionLocal, Turno, Usuario,  # noqa: E402
                     criar_tabelas)
 from app.paises.py import apuracao as ap  # noqa: E402
 from app.paises.py import ferias as fe  # noqa: E402
@@ -138,6 +139,22 @@ def main():
         assert set(sit) == {"Ana"}                       # só quem tem data de admissão
         assert sit["Ana"]["falta"] == 78 - 10 and sit["Ana"]["alerta"]
         assert sit["Ana"]["aguinaldo"] == round(300000000 * (1 + 1 / 30) / 12)   # até 1º de fevereiro
+        # planilha do mês para o REOP e o contador
+        from openpyxl import load_workbook
+        from app.paises.py import reop
+        assert reop.mes_de("2027-01", date(2027, 2, 1)) == (date(2027, 1, 1), date(2027, 1, 31))
+        assert reop.mes_de("lixo", date(2027, 3, 5)) == (date(2027, 2, 1), date(2027, 2, 28))
+        db.add(Turno(empresa_id=e.id, usuario_id=ana_u.id, data=SEG, inicio="08:00", fim="16:00"))
+        db.commit()
+        linhas = {x["u"].nome: x for x in reop.dados(db, e, date(2027, 1, 1), date(2027, 1, 31))}
+        assert linhas["Ana"]["salario"] == 3000000 and linhas["Ana"]["ferias_mes"] == 10
+        assert linhas["Ana"]["ferias_pendentes"] == 68 and linhas["Ana"]["horario"] == "08:00–16:00"
+        wb = load_workbook(io.BytesIO(reop.planilha(db, e, date(2027, 1, 1), date(2027, 1, 31))))
+        assert wb.sheetnames == ["Libro REOP", "Control de jornada", "Horas del mes"]
+        lib = {row[0]: row for row in wb["Libro REOP"].iter_rows(min_row=3, values_only=True)}
+        assert lib["Ana"][3] == "10/03/2020" and lib["Ana"][4] == 3000000 and lib["Ana"][8] == 68
+        horas = {row[0]: row for row in wb["Horas del mes"].iter_rows(min_row=3, values_only=True)}
+        assert horas["Carla"][3] == "3:00" and horas["Carla"][9] == "sí"
     print("ok: apuração do Paraguai")
 
 
