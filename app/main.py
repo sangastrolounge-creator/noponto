@@ -176,6 +176,8 @@ app.include_router(social_robo.rota)   # robô no direct do Instagram e no Messe
 app.include_router(whatsapp.rota)    # /webhooks/whatsapp e a conversa do WhatsApp na ficha do lead   # /webhooks/instagram: direct do Instagram vira lead
 app.include_router(caixa.rota)
 app.include_router(rede_wifi.rota)   # ponto pela internet (IP) do local
+from .paises.py import reop as _py_reop  # noqa: E402
+app.include_router(_py_reop.rota)    # Paraguai: planilha do REOP e horas do mês
 app.mount("/midia", StaticFiles(directory=vendas.MIDIA_DIR), name="midia")
 
 templates.env.globals.update(
