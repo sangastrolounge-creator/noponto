@@ -350,6 +350,11 @@ def ip(request: Request) -> str:
 
 
 def base_url(request: Request) -> str:
+    """Base dos links (convites, WhatsApp). No domínio de uma marca própria (ex.: Ponto Workefood) os
+    links seguem no domínio dela, para a equipe não cair no endereço do Data Worke."""
+    from . import parceiros
+    if PUBLIC_URL and parceiros.marca_do_host(request):
+        return "https://" + parceiros._host(request)
     return PUBLIC_URL or str(request.base_url).rstrip("/")
 
 
