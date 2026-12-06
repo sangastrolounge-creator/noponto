@@ -460,6 +460,15 @@ def entrar_sessao(request: Request, u: Usuario) -> None:
     request.session["sv"] = u.sessao_versao or 0
 
 
+def so_brasil(request: Request, db: Session = Depends(get_db)) -> None:
+    """Rotas de leis só do Brasil (Portaria 671, AFD, exportações para sistemas de folha brasileiros):
+    empresa de outro país recebe 404. Sem login, a própria rota decide."""
+    uid = request.session.get("uid")
+    u = db.get(Usuario, uid) if uid else None
+    if u and u.empresa and (u.empresa.pais or "BR") != "BR":
+        raise HTTPException(404)
+
+
 def usuario_logado(request: Request, db: Session = Depends(get_db)) -> Usuario:
     uid = request.session.get("uid")
     u = db.get(Usuario, uid) if uid else None

@@ -14,13 +14,14 @@ from sqlalchemy.orm import Session
 from . import apuracao, folha_aceite, paises, push, regras, setores
 from . import db as banco
 from .apuracao import MSG_FECHADO, TIPOS_AUSENCIA
-from .core import (avisar, base_url, conferir_senha, da_empresa, data_iso, exigir_csrf, gestor_logado,
+from .core import (so_brasil, avisar, base_url, conferir_senha, da_empresa, data_iso, exigir_csrf, gestor_logado,
                    ip, ir, render, usuario_logado)
 from .db import (PASTA_ANEXOS, Ajuste, AjusteBanco, Alerta, Ausencia, Fechamento,
                  FechamentoLinha, Feriado, Usuario, get_db)
 
 rota = APIRouter()
 CSRF = [Depends(exigir_csrf)]
+BR = [Depends(so_brasil)]   # leis só do Brasil (core.so_brasil)
 # tipo de arquivo aceito -> (extensão, começo do arquivo)
 ANEXOS = {"image/jpeg": ("jpg", b"\xff\xd8"), "image/png": ("png", b"\x89PNG"),
           "image/webp": ("webp", b"RIFF"), "application/pdf": ("pdf", b"%PDF")}
@@ -365,7 +366,7 @@ def _alterdata(db: Session, u: Usuario, f) -> tuple[bytes, list[str]]:
     return alterdata.gerar(u.empresa, f, [(l, rh.get(l.usuario_id)) for l in linhas])
 
 
-@rota.get("/painel/fechamento/{fid}/alterdata")
+@rota.get("/painel/fechamento/{fid}/alterdata", dependencies=BR)
 def fechamento_alterdata(fid: int, request: Request, u: Usuario = Depends(gestor_logado),
                          db: Session = Depends(get_db)):
     """Arquivo de movimento para importar no Alterdata DP (Folha -> Lançamento por Funcionário -> Importar)."""
@@ -387,7 +388,7 @@ def _dominio(db: Session, u: Usuario, f) -> tuple[bytes, list[str]]:
     return dominio.gerar(u.empresa, f, [(l, rh.get(l.usuario_id)) for l in linhas])
 
 
-@rota.get("/painel/fechamento/{fid}/dominio")
+@rota.get("/painel/fechamento/{fid}/dominio", dependencies=BR)
 def fechamento_dominio(fid: int, request: Request, u: Usuario = Depends(gestor_logado),
                        db: Session = Depends(get_db)):
     """Lançamentos para importar na Domínio Folha (Utilitários -> Importação -> de Arquivo Texto -> de Lançamentos)."""
@@ -412,7 +413,7 @@ def _mastermaq(db: Session, u: Usuario, f) -> tuple[bytes, list[str]]:
     return mastermaq.gerar(u.empresa, f, [(l, rh.get(l.usuario_id)) for l in linhas])
 
 
-@rota.get("/painel/fechamento/{fid}/mastermaq")
+@rota.get("/painel/fechamento/{fid}/mastermaq", dependencies=BR)
 def fechamento_mastermaq(fid: int, request: Request, u: Usuario = Depends(gestor_logado),
                          db: Session = Depends(get_db)):
     """PONTO.TXT para importar no MasterFolha / NG Folha da Mastermaq (Outros -> Importação, Modelo 1)."""
@@ -464,7 +465,7 @@ def fechamento_enviar_contador(fid: int, request: Request, tarefas_bg: Backgroun
         f"Enviado por {u.nome} pelo {email_envio.plataforma()['nome']}. Responda este e-mail para falar com a empresa."])
     anexos = [(nome, resp.body, "text/csv")]
     from .paises import alterdata
-    if alterdata.configurado(e):
+    if paises.e_brasil(e) and alterdata.configurado(e):
         mov, sem_id = _alterdata(db, u, f)
         anexos.append(("MOV.DP", mov, "application/octet-stream"))
         texto += ("\n\nVai junto o arquivo MOV.DP para importar no Alterdata Departamento Pessoal: Folha → "
@@ -472,7 +473,7 @@ def fechamento_enviar_contador(fid: int, request: Request, tarefas_bg: Backgroun
         if sem_id:
             texto += "\nSem código nem PIS (lançar à mão): " + ", ".join(sem_id) + "."
     from .paises import dominio
-    if dominio.configurado(e):
+    if paises.e_brasil(e) and dominio.configurado(e):
         lanc, sem_cod = _dominio(db, u, f)
         anexos.append((dominio.nome_arquivo(f), lanc, "text/plain"))
         texto += ("\n\nVai junto o arquivo de lançamentos para a Domínio Folha: Utilitários → Importação → "
@@ -481,7 +482,7 @@ def fechamento_enviar_contador(fid: int, request: Request, tarefas_bg: Backgroun
         if sem_cod:
             texto += "\nSem código de empregado (lançar à mão): " + ", ".join(sem_cod) + "."
     from .paises import mastermaq
-    if mastermaq.configurado(e):
+    if paises.e_brasil(e) and mastermaq.configurado(e):
         ponto, sem_cod = _mastermaq(db, u, f)
         anexos.append((mastermaq.NOME_ARQUIVO, ponto, "text/plain"))
         texto += ("\n\nVai junto o PONTO.TXT para o MasterFolha da Mastermaq (Outros → Importação, Modelo 1): "
