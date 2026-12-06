@@ -21,7 +21,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from . import db as banco
-from . import regras
+from . import paises, regras
 from .db import Config, Usuario
 
 log = logging.getLogger("ponto_whatsapp")
@@ -50,7 +50,7 @@ def funcionario(db: Session, wa: str) -> Usuario | None:
         return None
     for u in db.scalars(select(Usuario).where(Usuario.celular == tel, Usuario.ativo.is_(True))):
         e = u.empresa
-        if (e and e.ativo and e.ponto_whatsapp and (e.pais or "BR") != "US" and u.na_escala
+        if (e and e.ativo and e.ponto_whatsapp and paises.e_brasil(e) and u.na_escala
                 and gps_liberado(e)):
             return u
     return None
@@ -188,7 +188,7 @@ def link(u) -> str:
     Só quando a empresa usa o ponto pelo WhatsApp e a pessoa pode bater por ele."""
     from .core import gps_liberado
     e = getattr(u, "empresa", None)
-    if not (e and e.ponto_whatsapp and (e.pais or "BR") != "US" and u.celular and gps_liberado(e)) or _so_pelo_app(u):
+    if not (e and e.ponto_whatsapp and paises.e_brasil(e) and u.celular and gps_liberado(e)) or _so_pelo_app(u):
         return ""
     from .whatsapp import numero_da_linha
     d = numero_da_linha()

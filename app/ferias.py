@@ -14,7 +14,7 @@ from fastapi import APIRouter, BackgroundTasks, Depends, Form, Request
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from . import apuracao, clt, push, regras
+from . import apuracao, clt, paises, push, regras
 from . import db as banco
 from .apuracao import MSG_FECHADO
 from .core import (avisar, da_empresa, data_iso, exigir_csrf, gestor_logado, ir, render,
@@ -161,7 +161,7 @@ def _tela(request: Request, u: Usuario, db: Session, previa: dict | None = None,
 
 @rota.get("/painel/ferias")
 def ferias_tela(request: Request, u: Usuario = Depends(gestor_logado), db: Session = Depends(get_db)):
-    if u.empresa.pais == "US":   # férias da CLT: nos EUA o descanso remunerado é o PTO, em Ausências
+    if not paises.e_brasil(u.empresa):   # férias da CLT; nos EUA o descanso é o PTO (Ausências)
         return ir("/painel/ausencias")
     return _tela(request, u, db)
 

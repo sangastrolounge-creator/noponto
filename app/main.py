@@ -1306,6 +1306,7 @@ def config_salvar(request: Request, nome: str = Form(""), endereco: str = Form("
     antes = (e.lat, e.lng, e.raio_m, e.bloquear_fora, e.tolerancia_min, e.exigir_foto,
              e.aparelho_unico, e.ajuste_dias, e.fotos_dias, e.ponto_na_lotacao)
     eua = e.pais == "US"
+    br = paises.e_brasil(e)   # jornada da CLT (banco de horas, DSR, hora noturna reduzida): só Brasil
     if eua:
         from .paises.us import telas as telas_us
         if not telas_us.salvar_jornada(request, db, e, u, dict(
@@ -1363,10 +1364,10 @@ def config_salvar(request: Request, nome: str = Form(""), endereco: str = Form("
     e.bloquear_fora = bool(bloquear_fora)
     e.ponto_na_lotacao = bool(ponto_na_lotacao)
     e.exigir_foto, e.aparelho_unico = bool(exigir_foto), bool(aparelho_unico)
-    if not eua:
+    if br:
         e.ponto_whatsapp = bool(ponto_whatsapp)
     e.ajuste_dias, e.fotos_dias = int(aj), int(fd)
-    if not eua:
+    if br:
         e.controle = controle if controle in ("banco", "extra") else "banco"
         if banco_meses in ("1", "6", "12"):
             e.banco_meses = int(banco_meses)
@@ -1377,7 +1378,7 @@ def config_salvar(request: Request, nome: str = Form(""), endereco: str = Form("
         e.noturno_reduzida, e.intervalo_obrigatorio = bool(noturno_reduzida), bool(intervalo_obrigatorio)
         e.dsr_faltas, e.dsr_extras = bool(dsr_faltas), bool(dsr_extras)
         e.intervalo_minimo_min = int(im)
-    if not eua and jornada_antes != (e.controle, e.intervalo_padrao_min, e.intervalo_auto, e.tolerancia_dia_min,
+    if br and jornada_antes != (e.controle, e.intervalo_padrao_min, e.intervalo_auto, e.tolerancia_dia_min,
                          e.pct_extra_normal, e.pct_extra_especial, e.pct_noturno,
                          e.noturno_reduzida, e.intervalo_obrigatorio, e.dsr_faltas, e.dsr_extras,
                          e.intervalo_minimo_min):
@@ -1438,7 +1439,7 @@ def app_hoje(request: Request, codigo: str = "", u: Usuario = Depends(usuario_lo
                   codigo="".join(c for c in codigo if c.isdigit())[:6],
                   tem_totem=bool(db.scalar(select(Totem.id).where(Totem.empresa_id == e.id).limit(1))),
                   facial_pendente=facial.pendente(u), facial_usa=facial.usa(u),
-                  pausas=None if aberta or e.pais != "US" else _us_descanso.pendente(db, u))
+                  pausas=None if aberta or not paises.e_eua(e) else _us_descanso.pendente(db, u))
     if not request.cookies.get(COOKIE_APARELHO):  # identifica este aparelho daqui em diante
         resp.set_cookie(COOKIE_APARELHO, secrets.token_urlsafe(32), max_age=60 * 60 * 24 * 730,
                         httponly=True, samesite="lax", secure=COOKIE_SECURE)

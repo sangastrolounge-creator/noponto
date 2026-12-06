@@ -33,6 +33,16 @@ def codigo(valor) -> str:
     return c if c in PAISES else PADRAO
 
 
+def e_brasil(valor) -> bool:
+    """A empresa segue as leis do Brasil (CLT, EC 141, Portaria 671, eSocial)? Use isto, e não
+    `pais != "US"`, para o que é só do Brasil: um terceiro país não pode cair nas regras de cá."""
+    return codigo(valor) == "BR"
+
+
+def e_eua(valor) -> bool:
+    return codigo(valor) == "US"
+
+
 def regras_de(valor):
     """Módulo de regras do país da empresa (ou do código de país informado)."""
     return import_module(f"{__name__}.{codigo(valor).lower()}")

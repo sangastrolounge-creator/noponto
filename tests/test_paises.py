@@ -123,8 +123,25 @@ def master_nao_oferece_paraguai():
     assert "paises.PAISES)" not in texto and "in paises.PAISES " not in texto and "in paises.PAISES:" not in texto
 
 
+def terceiro_pais_nao_cai_no_brasil():
+    """Fase 2 do Paraguai: o que é só do Brasil pergunta "é Brasil?", nunca "não é EUA?"."""
+    assert paises.e_brasil(Empresa(pais="BR")) and paises.e_brasil(Empresa(pais=None))
+    assert not paises.e_brasil(Empresa(pais="PY")) and not paises.e_brasil(Empresa(pais="US"))
+    assert paises.e_eua(Empresa(pais="US")) and not paises.e_eua(Empresa(pais="PY"))
+    proibido = re.compile(r"""!=\s*["']US["']|["']US["']\s*!=""")
+    achados = []
+    for p in sorted((RAIZ / "app").rglob("*")):
+        if p.suffix not in (".py", ".html") or "paises" in p.parts:
+            continue
+        for n, linha in enumerate(p.read_text(encoding="utf-8").splitlines(), 1):
+            if proibido.search(linha):
+                achados.append(f"{p.relative_to(RAIZ)}:{n}: {linha.strip()[:120]}")
+    assert not achados, "use paises.e_brasil(e):\n" + "\n".join(achados)
+
+
 def main():
     contrato()
+    terceiro_pais_nao_cai_no_brasil()
     paraguai()
     master_nao_oferece_paraguai()
     codigo()

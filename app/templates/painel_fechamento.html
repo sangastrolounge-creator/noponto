@@ -66,7 +66,7 @@
     {% if setor %}<span class="suave pequeno">{{ _('O fechamento vale para a equipe inteira, não só para o setor filtrado.') }}</span>{% endif %}
     <a class="botao claro" href="/painel/fechamento/horas?{{ consulta_setor }}">{{ _('Imprimir tabela (PDF)') }}</a>
     <a class="botao claro" href="/painel/fechamento/resumo?{{ consulta_setor }}">{{ _('Resumo em PDF') }}</a>
-    {% if banco and (e.pais or 'BR') != 'US' %}<a class="botao claro" href="/painel/fechamento/banco-horas">{{ _('Relatório do banco de horas') }}</a>{% endif %}
+    {% if banco and (e.pais or 'BR') == 'BR' %}<a class="botao claro" href="/painel/fechamento/banco-horas">{{ _('Relatório do banco de horas') }}</a>{% endif %}
     {% if motivo %}<span class="suave pequeno" style="margin-left:8px">{{ _(motivo) }}</span>{% endif %}
   </form>
   {% else %}

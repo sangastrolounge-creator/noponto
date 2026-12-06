@@ -11,7 +11,7 @@ from fastapi import APIRouter, BackgroundTasks, Depends, Form, Request
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from . import push, regras
+from . import paises, push, regras
 from . import db as banco
 from .core import avisar, data_iso, exigir_csrf, gestor_logado, ir, ler_centavos, pode
 from .db import Batida, EscalaPublicada, Turno, Usuario, VendaDia, get_db
@@ -27,7 +27,7 @@ def valor_hora(u: Usuario, d: date | None = None) -> float:
     if not u.salario_centavos:
         return 0
     jornada = u.jornada_mensal or 220
-    if getattr(u.empresa, "pais", "BR") != "US":
+    if paises.e_brasil(u.empresa):
         from . import ec141
         jornada = ec141.jornada_efetiva(jornada, d or regras.hoje(u.empresa))
     return u.salario_centavos / jornada

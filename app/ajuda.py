@@ -17,7 +17,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from . import db as banco
-from . import revisor
+from . import paises, revisor
 from .core import dentro_do_limite, exigir_csrf, gestor_logado, plataforma
 from .db import Lead, LeadTarefa, Usuario, get_db
 
@@ -53,7 +53,7 @@ já souber o suficiente, diga que vai abrir um chamado para o time e escreva na 
 
 
 def disponivel(u: Usuario | None, db: Session | None = None) -> bool:
-    return bool(u and u.empresa and (u.empresa.pais or "BR") != "US" and revisor.configurado(db))
+    return bool(u and u.empresa and paises.e_brasil(u.empresa) and revisor.configurado(db))
 
 
 def _limpo(t) -> str:

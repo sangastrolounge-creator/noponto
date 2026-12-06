@@ -90,7 +90,7 @@ def aviso_extra(db: Session, e: Empresa, o: Oferta, u: Usuario) -> dict:
         aviso = {"nome": u.primeiro_nome, "total": regras.fmt_min(total),
                  "extra": regras.fmt_min(total - limite), "limite": ec141.fmt_limite(limite)}
     # EC 141 (Brasil, a partir de 16/12/2026): 2 folgas na semana; com o turno, ficariam 6 dias de trabalho?
-    if (e.pais or "BR") != "US" and o.data >= ec141.INICIO and not e.norma_coletiva:
+    if paises.e_brasil(e) and o.data >= ec141.INICIO and not e.norma_coletiva:
         dias = {t.data for t in da_semana if not t.folga and t.data != o.data} | {o.data}
         if len(dias) > 5:
             aviso.update(nome=u.primeiro_nome, dias=len(dias))
