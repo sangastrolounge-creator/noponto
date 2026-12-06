@@ -136,6 +136,12 @@ def main():
     assert r.json()["situacao"] == "cortesia"
     assert nav.get("/painel").status_code == 200
 
+    # ---- o endereço do Ponto Workefood abre direto o login (sem página de vendas nem cadastro)
+    assert cli().get("/").headers["location"] == "/entrar"
+    assert cli().get("/cadastro").headers["location"] == "/entrar"
+    assert cli().get("/entrar").status_code == 200
+    assert cli("dataworke.com.br").get("/").status_code == 200
+
     # ---- sem segredo configurado, as rotas não existem
     os.environ["WORKEFOOD_SEGREDO"] = ""
     try:

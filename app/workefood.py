@@ -54,6 +54,13 @@ def dominio() -> str:
     return os.environ.get("WORKEFOOD_DOMINIO", "").strip().lower()
 
 
+def no_dominio(request: Request) -> bool:
+    """O acesso veio pelo endereço do Ponto Workefood (ex.: ponto.workefood.com.br)."""
+    d = dominio()
+    h = (request.headers.get("host") or "").split(":")[0].strip().lower()
+    return bool(d) and h.removeprefix("www.") == d
+
+
 def ligado() -> bool:
     return len(segredo()) >= 32
 
