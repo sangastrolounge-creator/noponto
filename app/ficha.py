@@ -195,14 +195,14 @@ def _rh_ctx(db: Session, alvo: Usuario | None, u: Usuario) -> dict:
         return {"RH": rh, "rh_dados": None, "ve_banco": False, "rh_grupos": [], "rh_bloqueado": True}
     ve_banco = pode(u, "pagamento")
     return {"RH": rh, "rh_dados": rh.da_pessoa(db, alvo) if alvo else None, "ve_banco": ve_banco,
-            "rh_grupos": rh.grupos_visiveis(ve_banco)}
+            "rh_grupos": rh.grupos_visiveis(ve_banco, u.empresa), "rh_campos": rh.campos_de(u.empresa)}
 
 
 def _ler_rh(db: Session, e, form, u: Usuario, alvo_id: int | None) -> tuple[dict, str | None]:
     from .core import recurso_liberado
-    if not recurso_liberado(e, "com_rh") or getattr(e, "pais", "BR") != "BR":
+    if not recurso_liberado(e, "com_rh") or getattr(e, "pais", "BR") not in ("BR", "PY"):
         return {}, None
-    dr, erro = rh.ler(form, pode(u, "pagamento"))
+    dr, erro = rh.ler(form, pode(u, "pagamento"), rh.campos_de(e))
     if not erro and rh.cpf_repetido(db, e.id, dr.get("cpf", ""), alvo_id):
         erro = "Já existe outra pessoa com este CPF na empresa."
     return dr, erro

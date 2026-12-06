@@ -142,14 +142,25 @@ def mostrar(campo: str, valor: str) -> str:
     return {"cpf": fmt_cpf, "pis": fmt_pis, "cep": fmt_cep}.get(campo, lambda x: x)(valor)
 
 
-def grupos_visiveis(ve_banco: bool) -> list[str]:
+# Paraguai: só a cédula e o número de registro (legajo); o resto do cadastro é do eSocial brasileiro.
+CAMPOS_PY = [("rg_numero", "Cédula de identidad", "texto", 20, "documentos"),
+             ("matricula", "Número de registro (legajo)", "texto", 30, "documentos")]
+
+
+def campos_de(e) -> list:
+    return CAMPOS_PY if (getattr(e, "pais", None) or "BR") == "PY" else CAMPOS
+
+
+def grupos_visiveis(ve_banco: bool, e=None) -> list[str]:
+    if e is not None and (getattr(e, "pais", None) or "BR") == "PY":
+        return ["documentos"]
     return [g for g in GRUPOS if ve_banco or g not in SO_PAGAMENTO]
 
 
-def ler(form, ve_banco: bool) -> tuple[dict, str | None]:
+def ler(form, ve_banco: bool, campos: list | None = None) -> tuple[dict, str | None]:
     """Lê os campos de RH do formulário. Devolve (valores, erro). Campos vazios ficam ""."""
     d = {}
-    for campo, rotulo, tipo, extra, grupo in CAMPOS:
+    for campo, rotulo, tipo, extra, grupo in (campos or CAMPOS):
         if grupo in SO_PAGAMENTO and not ve_banco:
             continue
         v = " ".join(str(form.get(f"rh_{campo}", "")).split())
@@ -191,7 +202,7 @@ def salvar(db: Session, u: Usuario, d: dict) -> list[str]:
         r = DadosRH(empresa_id=u.empresa_id, usuario_id=u.id)
         db.add(r)
     mudou = []
-    rotulos = {c[0]: c[1] for c in CAMPOS}
+    rotulos = {c[0]: c[1] for c in CAMPOS + CAMPOS_PY}
     for campo, v in d.items():
         if (getattr(r, campo) or "") != v:
             setattr(r, campo, v)

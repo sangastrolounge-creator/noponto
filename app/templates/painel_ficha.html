@@ -67,12 +67,14 @@
   <div class="cartao" id="documentos">
     <h2>{{ _('Documentos e dados pessoais') }}</h2>
     {% if rh_bloqueado %}<p class="suave">{{ _('Seu plano não inclui os dados de RH (CPF, PIS, carteira de trabalho, endereço, banco).') }} <a href="/painel/assinatura">{{ _('Ver planos') }}</a></p>{% endif %}
+    {% if pais == 'PY' %}<p class="suave pequeno" style="margin-top:-4px">{{ _('Opcional. A cédula e o número de registro saem na planilha do REOP. Só quem gerencia a equipe vê estes dados.') }}</p>{% else %}
     <p class="suave pequeno" style="margin-top:-4px">{{ _('Opcional. Os campos seguem o cadastro do trabalhador no eSocial. Só quem gerencia a equipe vê estes dados; o histórico registra o que mudou, sem os números.') }}</p>
+    {% endif %}
     {% for g in rh_grupos %}
     <details class="grupo-rh" {{ 'open' if loop.first }}>
       <summary>{{ _(RH.GRUPOS[g]) }}</summary>
       <div class="linha-form" style="grid-template-columns:repeat(auto-fit,minmax(190px,1fr))">
-      {% for campo, rotulo, tipo, extra, grupo in RH.CAMPOS if grupo == g %}
+      {% for campo, rotulo, tipo, extra, grupo in (rh_campos or RH.CAMPOS) if grupo == g %}
         {% set atual = val('rh_' ~ campo, RH.mostrar(campo, rh_dados[campo] if rh_dados else '')) %}
         <div class="campo"><label for="rh-{{ campo }}">{{ _(rotulo) }}</label>
         {% if tipo == 'uf' %}<select id="rh-{{ campo }}" name="rh_{{ campo }}"><option value=""></option>{% for x in extra %}<option {{ 'selected' if atual == x }}>{{ x }}</option>{% endfor %}</select>

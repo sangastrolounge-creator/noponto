@@ -19,7 +19,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from ...core import gestor_logado
-from ...db import Ausencia, DadosRH, Feriado, Turno, Usuario, get_db
+from ...db import Ausencia, DadosRH, Feriado, MotivoExtra, Turno, Usuario, get_db
 
 rota = APIRouter()
 DIFERENCA_PCT = 10    # jornada das marcações x da escala: acima disto, a linha é destacada
@@ -64,6 +64,10 @@ def dados(db: Session, e, ini: date, fim: date) -> list[dict]:
     turnos: dict[int, list] = {}
     for t in db.scalars(select(Turno).where(Turno.empresa_id == e.id, Turno.data.between(ini, fim))):
         turnos.setdefault(t.usuario_id, []).append(t)
+    motivos: dict[int, list[str]] = {}
+    for m in db.scalars(select(MotivoExtra).where(MotivoExtra.empresa_id == e.id, MotivoExtra.dia.between(ini, fim))
+                        .order_by(MotivoExtra.dia)):
+        motivos.setdefault(m.usuario_id, []).append(f"{m.dia:%d/%m}: {m.texto}")
     linhas = []
     for r in apurar(db, e, ini, fim):
         u: Usuario = r["u"]
@@ -90,7 +94,7 @@ def dados(db: Session, e, ini: date, fim: date) -> list[dict]:
             "jornada": jornada, "horario": horario, "marcada": marcada,
             "confere": not jornada or dif <= DIFERENCA_PCT, "ferias_mes": usados_mes, "ferias_pendentes": pendentes,
             "aguinaldo": ferias.aguinaldo(u.salario_centavos or 0, u.data_admissao, u.desligado_em, fim.year, fim) // 100,
-            "r": r})
+            "motivos": "; ".join(motivos.get(u.id, [])), "r": r})
     return linhas
 
 
@@ -125,12 +129,13 @@ def planilha(db: Session, e, ini: date, fim: date) -> bytes:
     wh = wb.create_sheet("Horas del mes")
     wh.append([f"Horas del mes — {periodo}"])
     wh.append(["Nombre", "Trabajadas", "Normales", "Extras 50%", "Extras 100% (feriado)", "Nocturnas",
-               "Faltas (días)", "Faltas (horas)", "Atrasos", "Horas extras en 3+ semanas"])
+               "Faltas (días)", "Faltas (horas)", "Atrasos", "Horas extras en 3+ semanas",
+               "Motivos de las horas extras"])
     for x in linhas:
         r = x["r"]
         wh.append([x["u"].nome, _h(r["trabalhado"]), _h(r["regular"]), _h(r["extra_normal"]), _h(r["extra_especial"]),
                    _h(r["noturno"]), r["faltas"], _h(r["falta_min"]), _h(r["debito"]),
-                   "sí" if r.get("extra_recorrente") else ""])
+                   "sí" if r.get("extra_recorrente") else "", x["motivos"]])
     for hoja in (ws, wc, wh):
         hoja["A1"].font = negrito
         for c in hoja[2]:

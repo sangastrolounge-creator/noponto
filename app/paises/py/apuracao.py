@@ -26,6 +26,12 @@ CHAVES = ("previsto", "trabalhado", "regular", "extra_normal", "extra_especial",
           "debito", "faltas", "falta_min", "dias_ausencia")
 
 
+# Campos do Brasil que a tela comum do fechamento lê: no Paraguai não existem (sem banco de horas,
+# DSR nem sobreaviso), então vão zerados.
+SEM_EFEITO = dict(ajustes=0, dsr_extras=0, dsr_perdidos=0, dsr_perdido_min=0, intervalo_suprimido=0,
+                  saldo_anterior=0, saldo_periodo=0, saldo_final=0, sobreaviso=0)
+
+
 def limites():
     from . import JORNADA
     return JORNADA
@@ -206,7 +212,7 @@ def apurar(db: Session, e: Empresa, ini: date, fim: date, usuario_id: int | None
             d += timedelta(days=1)
         semanas = len(semanas_extra)
         resultado.append(dict(u=u, dias=dias, semanas_com_extra=semanas,
-                              extra_recorrente=semanas >= SEMANAS_RECORRENTE, **tot))
+                              extra_recorrente=semanas >= SEMANAS_RECORRENTE, **tot, **SEM_EFEITO))
     resultado.sort(key=lambda r: r["u"].nome.lower())
     return resultado
 

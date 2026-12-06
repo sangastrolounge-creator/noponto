@@ -1,0 +1,53 @@
+{% extends "painel_base.html" %}
+{% block conteudo %}
+<div class="cabecalho">
+  <div><h1>{{ _('REOP, horas extras e férias') }}</h1>
+  <p class="suave" style="margin:0">{{ _('Tudo o que a empresa precisa conferir no mês antes de confirmar os livros no REOP do Ministério do Trabalho.') }}</p></div>
+</div>
+
+<form class="cartao" method="get" action="/painel/paraguai">
+  <div class="linha-form">
+    <div><label for="mes">{{ _('Mês') }}</label><select id="mes" name="mes" onchange="this.form.submit()">
+      {% for m in meses %}<option value="{{ m.strftime('%Y-%m') }}" {{ 'selected' if m == ini }}>{{ m.strftime('%m/%Y') }}</option>{% endfor %}
+    </select></div>
+    <div><a class="botao" href="/painel/reop.xlsx?mes={{ ini.strftime('%Y-%m') }}">{{ _('Baixar a planilha do REOP') }}</a></div>
+  </div>
+  <p class="ajuda">{{ _('A planilha traz o livro laboral de cada funcionário, a jornada da escala comparada com as marcações e as horas do mês para o contador. A confirmação no REOP continua sendo feita pela empresa.') }}</p>
+</form>
+
+<div class="cartao" id="extras">
+  <h2>{{ _('Horas extras do mês') }}</h2>
+  <p class="suave pequeno">{{ _('No Paraguai a hora extra é excepcional. Registre o motivo de cada dia: hora extra todo mês, sem motivo, pode ser vista pelo Ministério do Trabalho como jornada normal disfarçada.') }}</p>
+  {% if sem_motivo %}<p class="alerta">{{ _('{v1} dia(s) com hora extra ainda sem motivo.', v1=sem_motivo) }}</p>{% endif %}
+  {% if extras %}
+  <div class="rolagem"><table>
+    <thead><tr><th>{{ _('Dia') }}</th><th>{{ _('Funcionário') }}</th><th>{{ _('Extra 50%') }}</th><th>{{ _('Extra 100% (feriado)') }}</th><th>{{ _('Motivo') }}</th></tr></thead>
+    <tbody>{% for x in extras %}<tr>
+      <td>{{ x.dia|fdata }}</td>
+      <td>{{ x.u.nome }}{% if x.recorrente %}<br><span class="etiqueta erro">{{ _('extra em 3+ semanas') }}</span>{% endif %}</td>
+      <td>{{ fmt(x.extra) if x.extra else '—' }}</td><td>{{ fmt(x.especial) if x.especial else '—' }}</td>
+      <td><form method="post" action="/painel/paraguai/motivo" class="linha-form" style="grid-template-columns:1fr auto">
+        <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="usuario_id" value="{{ x.u.id }}">
+        <input type="hidden" name="dia" value="{{ x.dia.isoformat() }}"><input type="hidden" name="mes" value="{{ ini.strftime('%Y-%m') }}">
+        <input type="text" name="texto" maxlength="200" value="{{ x.motivo.texto if x.motivo else '' }}" placeholder="{{ _('Ex.: inventário, evento, cobertura de falta') }}" aria-label="{{ _('Motivo') }}">
+        <button class="botao mini" type="submit">{{ _('Salvar') }}</button></form></td>
+    </tr>{% endfor %}</tbody>
+  </table></div>
+  {% else %}<p class="suave">{{ _('Nenhuma hora extra neste mês.') }}</p>{% endif %}
+</div>
+
+<div class="cartao" id="ferias">
+  <h2>{{ _('Férias e aguinaldo') }}</h2>
+  <p class="suave pequeno">{{ _('Férias por tempo de casa: até 5 anos, 12 dias úteis; de 5 a 10 anos, 18; mais de 10 anos, 30. Cada período deve ser concedido até 31 de março do ano seguinte. O aguinaldo é estimado pelo salário da ficha, acumulado até hoje, para conferir o valor do contador.') }}</p>
+  {% if ferias %}
+  <div class="rolagem"><table>
+    <thead><tr><th>{{ _('Funcionário') }}</th><th>{{ _('Admissão') }}</th><th>{{ _('Dias pendentes') }}</th><th>{{ _('Prazo mais próximo') }}</th><th>{{ _('Aguinaldo acumulado') }}</th></tr></thead>
+    <tbody>{% for f in ferias %}{% set abertos = f.periodos|selectattr('falta')|list %}<tr>
+      <td>{{ f.u.nome }}</td><td>{{ f.u.data_admissao|fdata }}</td><td>{{ f.falta }}</td>
+      <td>{% if abertos %}{{ abertos[0].prazo|fdata }}{% if abertos[0].situacao == 'vencido' %} <span class="etiqueta erro">{{ _('vencido') }}</span>{% elif abertos[0].situacao == 'vence' %} <span class="etiqueta">{{ _('vence em breve') }}</span>{% endif %}{% else %}—{% endif %}</td>
+      <td>{{ f.aguinaldo|dinheiro }}</td>
+    </tr>{% endfor %}</tbody>
+  </table></div>
+  {% else %}<p class="suave">{{ _('Cadastre a data de admissão na ficha dos funcionários para ver as férias.') }}</p>{% endif %}
+</div>
+{% endblock %}

@@ -17,6 +17,8 @@ for k in ("ANTHROPIC_API_KEY", "ADMIN_EMAIL"):
     os.environ.pop(k, None)
 sys.modules["anthropic"] = types.SimpleNamespace(Anthropic=lambda **kw: None)
 
+from sqlalchemy import select  # noqa: E402
+
 from app import paises, regras  # noqa: E402
 from app.db import (Ausencia, Batida, Empresa, Feriado, FechamentoLinha, SessionLocal, Turno, Usuario,  # noqa: E402
                     criar_tabelas)
@@ -60,6 +62,60 @@ def ferias_e_aguinaldo():
     assert fe.aguinaldo(300000000, date(2026, 7, 1), None, 2026) == round(300000000 * (5 + 31 / 30) / 12)
     assert fe.aguinaldo(120000, date(2020, 1, 1), date(2026, 3, 31), 2026) == round(120000 * (2 + 31 / 30) / 12)
     assert fe.aguinaldo(120000, date(2027, 1, 1), None, 2026) == 0
+
+
+def csrf(cli, caminho):
+    import re
+    return re.search(r'name="csrf" value="([^"]+)"', cli.get(caminho).text).group(1)
+
+
+def telas():
+    """Fase 6: empresa de teste, página do mês, motivo da extra, guarani, espanhol e cédula."""
+    from fastapi.testclient import TestClient
+    from app.core import dinheiro, gerar_hash
+    from app.db import MotivoExtra
+    from app.main import app
+    from app.paises.py import telas as pt
+    assert dinheiro(300000000, "PY") == "₲ 3.000.000" and dinheiro(150, "PY") == "₲ 2"
+    with SessionLocal() as db:
+        e = pt.criar_teste(db)
+        db.commit()
+        eid = e.id
+        assert pt.empresa_teste_id(db) == eid and e.pais == "PY"
+        g = db.scalar(select(Usuario).where(Usuario.empresa_id == eid, Usuario.papel == "gestor"))
+        g.senha_hash = gerar_hash("segredo1")
+        ana = db.scalar(select(Usuario).where(Usuario.empresa_id == eid, Usuario.nome == "Ana Benítez"))
+        hoje = regras.hoje(e)
+        ini = regras.para_utc(e, datetime(hoje.year, hoje.month, 1, 7))
+        db.add(Batida(empresa_id=eid, usuario_id=ana.id, tipo="entrada", momento=ini, dia=hoje.replace(day=1)))
+        db.add(Batida(empresa_id=eid, usuario_id=ana.id, tipo="saida", momento=ini + timedelta(hours=10),
+                      dia=hoje.replace(day=1)))
+        db.commit()
+        email, ana_id, dia1 = g.email, ana.id, hoje.replace(day=1)
+    c = TestClient(app, follow_redirects=False)
+    r = c.post("/entrar", data={"csrf": csrf(c, "/entrar"), "login": email, "senha": "segredo1"})
+    assert r.status_code == 303, r.text[:300]
+    t = c.get("/painel/paraguai").text
+    assert "REOP" in t and "Ana Benítez" in t and "/painel/reop.xlsx?mes=" in t
+    assert "Horas extras del mes" in t                       # empresa do Paraguai abre em espanhol
+    assert "₲" in t
+    tk = csrf(c, "/painel/paraguai")
+    c.post("/painel/paraguai/motivo", data={"csrf": tk, "usuario_id": ana_id, "dia": dia1.isoformat(),
+                                            "texto": "Inventario de fin de mes", "mes": f"{dia1:%Y-%m}"})
+    with SessionLocal() as db:
+        assert db.scalar(select(MotivoExtra.texto).where(MotivoExtra.usuario_id == ana_id)) == "Inventario de fin de mes"
+    r = c.get(f"/painel/reop.xlsx?mes={dia1:%Y-%m}")
+    assert r.status_code == 200 and r.content[:2] == b"PK"
+    from openpyxl import load_workbook
+    horas = {row[0]: row for row in load_workbook(io.BytesIO(r.content))["Horas del mes"].iter_rows(min_row=3, values_only=True)}
+    assert "Inventario de fin de mes" in horas["Ana Benítez"][10]
+    assert c.get("/painel/fechamento").status_code == 200    # a tela comum do fechamento abre para o Paraguai
+    assert c.get("/painel/equipe/novo").status_code == 200
+    # empresa do Brasil não vê as telas do Paraguai
+    b = TestClient(app, follow_redirects=False)
+    b.post("/cadastro", data={"csrf": csrf(b, "/cadastro"), "aceito": "1", "empresa": "Bar Brasil",
+                              "nome": "Gestor BR", "email": "gestor@barbrasil.com", "senha": "segredo1"})
+    assert b.get("/painel/paraguai").status_code == 404 and b.get("/painel/reop.xlsx").status_code == 404
 
 
 def main():
@@ -155,6 +211,7 @@ def main():
         assert lib["Ana"][3] == "10/03/2020" and lib["Ana"][4] == 3000000 and lib["Ana"][8] == 68
         horas = {row[0]: row for row in wb["Horas del mes"].iter_rows(min_row=3, values_only=True)}
         assert horas["Carla"][3] == "3:00" and horas["Carla"][9] == "sí"
+    telas()
     print("ok: apuração do Paraguai")
 
 

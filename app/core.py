@@ -245,6 +245,8 @@ def dinheiro(centavos: int | None, pais: str | None = None) -> str:
         return "−" + dinheiro(-c, pais)
     if (pais or _pais_tela.get()) == "US":
         return f"${c // 100:,}.{c % 100:02d}"
+    if (pais or _pais_tela.get()) == "PY":   # guarani não tem centavos
+        return f"₲ {round(c / 100):,}".replace(",", ".")
     return f"R$ {c // 100:,}".replace(",", ".") + f",{c % 100:02d}"
 
 
@@ -439,6 +441,8 @@ def render(request: Request, nome: str, status_code: int = 200, **ctx):
         pais = paises.pais_do_host(request)
     _pais_tela.set(pais)
     tudo["pais"] = pais
+    if pais == "PY" and not request.cookies.get(i18n.COOKIE):   # empresa do Paraguai: espanhol por padrão
+        i18n.definir("es", i18n.caminho_atual())
     if pais == "US" and not marca:   # nos EUA a marca é "Data Worke", sem o "Brasil"
         tudo["app_nome"] = nome_eua(plat["nome"])
         tudo["plat"] = {**plat, "nome_curto": tudo["app_nome"]}   # embaixo do ícone no celular
