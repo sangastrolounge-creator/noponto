@@ -66,10 +66,12 @@ def main():
         turno("Ana", SEG + timedelta(days=2), 22, 8)
         db.add(Feriado(empresa_id=e.id, data=SEG + timedelta(days=3), nome="Feriado de teste"))
         turno("Ana", SEG + timedelta(days=3), 8, 4)
-        # Bruno: 8 h diurnas de segunda a sábado (48 h, no limite) e mais 4 h no domingo
+        # Bruno, na semana seguinte (sem feriado): 8 h diurnas de segunda a sábado (48 h, no limite)
+        # e mais 4 h no domingo
+        SEG2 = SEG + timedelta(weeks=1)
         for i in range(6):
-            turno("Bruno", SEG + timedelta(days=i), 7, 8)
-        turno("Bruno", SEG + timedelta(days=6), 7, 4)
+            turno("Bruno", SEG2 + timedelta(days=i), 7, 8)
+        turno("Bruno", SEG2 + timedelta(days=6), 7, 4)
         # Carla: 9 h numa segunda de cada uma de três semanas
         for i in range(3):
             turno("Carla", SEG + timedelta(weeks=i), 7, 9)
@@ -86,7 +88,7 @@ def main():
         assert dias[SEG + timedelta(days=3)]["extra_especial"] == 240 and dias[SEG + timedelta(days=3)]["regular"] == 0
         assert (ana["extra_normal"], ana["extra_especial"], ana["feriado_min"]) == (150, 240, 240)
         assert ana["trabalhado"] == 9 * 60 + 8 * 60 + 8 * 60 + 4 * 60 and ana["noturno"] == 600
-        bruno = r["Bruno"]
+        bruno = {x["u"].nome: x for x in paises.regras_de(e).apurar(db, e, SEG2, SEG2 + timedelta(days=6))}["Bruno"]
         assert (bruno["regular"], bruno["extra_normal"]) == (48 * 60, 240), (bruno["regular"], bruno["extra_normal"])
         assert not bruno["extra_recorrente"]
 
