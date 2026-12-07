@@ -15,3 +15,12 @@
 {%- endif -%}
 {%- endif -%}
 {%- endmacro %}
+
+{# Ícone quadrado (menu lateral recolhido e arte da entrada): o do Workefood no Ponto Workefood. #}
+{% macro icone_marca() -%}
+{%- if (marca_atual() or {}).workefood -%}
+<img class="marca-icone" src="/static/workefood/icone-512.png?v=1" alt="">
+{%- else -%}
+<img class="marca-icone mi-claro" src="/static/icone-512.png?v=4" alt=""><img class="marca-icone mi-escuro" src="/static/icone-escuro-512.png?v=2" alt="">
+{%- endif -%}
+{%- endmacro %}

@@ -610,6 +610,37 @@ a.botao-google:hover { border-color: color-mix(in srgb, var(--ent1) 40%, var(--b
   .ent-miolo { padding: 8px 0 16px; justify-content: flex-start; }
   .ent-cartao { padding: 24px 20px 20px; border-radius: 20px; }
 }
+/* Ponto Workefood: cabeçalho do site do Workefood em cima da entrada */
+.wf-topo { position: sticky; top: 0; z-index: 30; background: #fff; border-bottom: 1px solid #ececf1; color: #16171d; }
+.wf-envolve { max-width: 1200px; margin: 0 auto; padding: 0 24px; height: 68px; display: flex; align-items: center; gap: 28px; }
+.wf-logo img { height: 34px; width: auto; display: block; }
+.wf-menu { display: flex; gap: 22px; margin-right: auto; }
+.wf-menu a, .wf-entrar { color: #16171d; font-weight: 600; font-size: .95rem; text-decoration: none; white-space: nowrap; }
+.wf-menu a:hover, .wf-menu a.ativo { color: #e06b14; }
+.wf-menu a.ativo { box-shadow: inset 0 -2px 0 #F58634; padding-bottom: 2px; }
+.wf-acoes { display: flex; align-items: center; gap: 14px; }
+.wf-entrar { font-weight: 700; }
+.wf-teste { background: #F58634; color: #fff; border: 0; min-height: 40px; padding: 0 16px; border-radius: 8px; font-weight: 700; font-size: .92rem; display: inline-flex; align-items: center; text-decoration: none; }
+.wf-teste:hover { background: #e06b14; color: #fff; }
+.ent-wf { min-height: calc(100vh - 69px); min-height: calc(100dvh - 69px); }
+.ent-wf .ent-miolo { padding-top: 40px; }
+.ent-wf .ent-arte { position: sticky; top: 69px; height: calc(100vh - 69px); height: calc(100dvh - 69px); align-self: start; }
+.ent-wf .ent-cartao h1 { background: none; color: var(--ent1); }
+.ent-wf .ent-slides::after { background: linear-gradient(180deg, transparent 45%, rgb(110 48 6 / .55) 100%),
+  linear-gradient(140deg, rgb(245 134 52 / .52), rgb(245 134 52 / .30)); }
+@media (max-width: 1100px) { .wf-menu a:not(.ativo) { display: none; } }
+@media (max-width: 960px) {
+  .ent-wf { min-height: 0; }
+  .ent-wf .ent-arte { position: relative; top: 0; height: auto; }
+  .ent-wf .ent-lado { margin-top: -12px; }
+}
+@media (max-width: 560px) {
+  .wf-envolve { padding: 0 14px; gap: 12px; height: 60px; }
+  .wf-logo img { height: 26px; }
+  .wf-menu, .wf-entrar { display: none; }
+  .wf-acoes { margin-left: auto; }
+  .ent-wf { min-height: calc(100dvh - 61px); }
+}
 /* Master: tela de entrada */
 .cor-amostra { height: 48px; padding: 4px; cursor: pointer; }
 .ent-previa-cores { height: 64px; border-radius: 16px; margin: 4px 0 16px; background: linear-gradient(120deg, var(--ent1), var(--ent2)); display: flex; align-items: center; padding: 0 18px; color: #fff; font-weight: 700; }

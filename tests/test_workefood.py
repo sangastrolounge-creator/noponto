@@ -104,6 +104,7 @@ def main():
     tela = nav.get("/painel")
     assert tela.status_code == 200 and "Bar do Zé 2" in tela.text
     assert "Ponto Workefood" in tela.text       # marca própria no domínio da marca
+    assert "/static/workefood/icone-512.png" in tela.text and "/static/icone-512.png" not in tela.text   # menu recolhido
     assert cli().get(caminho).headers["location"] == "/entrar"   # uso único
     assert cli().get("/integracao/workefood/sso/inventado").headers["location"] == "/entrar"
 

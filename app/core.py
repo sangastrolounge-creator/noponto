@@ -460,6 +460,9 @@ def render(request: Request, nome: str, status_code: int = 200, **ctx):
     if marca:
         if marca["cor"]:
             tudo["ent_cor1"] = tudo["ent_cor2"] = marca["cor"]
+        if marca.get("workefood") and "ent_imagens" not in ctx:   # fotos próprias do Ponto Workefood
+            from . import entrada
+            tudo["ent_imagens"] = entrada.imagens_workefood()
     return templates.TemplateResponse(request, nome, tudo, status_code=status_code)
 
 

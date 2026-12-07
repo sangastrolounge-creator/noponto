@@ -89,6 +89,29 @@ def main():
     posta(c, f"/master/entrada/imagem/{segunda}", tc, acao="remover")
     assert entrada.imagens() == nomes
 
+    # ---- Ponto Workefood: cabeçalho do site do Workefood e fotos próprias, só no domínio dele
+    from app import parceiros
+    os.environ["WORKEFOOD_DOMINIO"] = "ponto.workefood.com.br"
+    parceiros.marcas_mudaram()
+    try:
+        assert 'id="workefood"' in c.get("/master/entrada").text
+        c.post("/master/entrada/imagem", data={"csrf": tc, "grupo": "workefood"},
+               files={"arquivo": ("w.png", PNG, "image/png")})
+        wf = entrada.imagens_workefood()
+        assert len(wf) == 1 and entrada.imagens() == nomes
+        tw = TestClient(app, follow_redirects=False, base_url="http://ponto.workefood.com.br").get("/entrar").text
+        assert 'class="wf-topo"' in tw and "Ponto Eletrônico" in tw and "https://workefood.com.br/#modulos" in tw
+        assert "https://workefood.com.br/cliente/" in tw and "https://workefood.com.br/#teste-gratis" in tw
+        assert f"/entrada-img/{wf[0]}" in tw and nomes[0] not in tw
+        t = novo().get("/entrar").text
+        assert "wf-topo" not in t and wf[0] not in t and nomes[0] in t
+        posta(c, f"/master/entrada/imagem/{wf[0]}", tc, acao="remover", grupo="workefood")
+        assert entrada.imagens_workefood() == [] and entrada.imagens() == nomes
+    finally:
+        os.environ.pop("WORKEFOOD_DOMINIO", None)
+        parceiros.marcas_mudaram()
+    assert 'id="workefood"' not in c.get("/master/entrada").text
+
     # ---- liga o Google pelo Painel Master (sem mexer no servidor)
     posta(c, "/master/entrada/google", tc, client_id="errado", client_secret="GOCSPX-abcdefghijklmnopqrstu")
     assert "Continuar com o Google" not in novo().get("/entrar").text
