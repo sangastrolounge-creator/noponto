@@ -33,7 +33,7 @@ from sqlalchemy import select
 
 from . import db as banco
 from . import parceiros
-from .core import entrar_sessao, gerar_hash, ir, log, situacao
+from .core import entrar_sessao, gerar_hash, ir, log, situacao, templates
 from .db import Empresa, Parceiro, SessionLocal, Usuario
 
 rota = APIRouter()
@@ -72,6 +72,14 @@ def da_workefood(e: Empresa | None) -> bool:
 def url_cliente() -> str:
     """Onde o cliente contrata ou renova o módulo (área do cliente do Workefood)."""
     return os.environ.get("WORKEFOOD_URL_CLIENTE", "https://workefood.com.br/cliente").strip()
+
+
+def url_entrar_cliente() -> str:
+    """Botão "Entrar com a conta Workefood": a área do cliente abre o ponto sozinha depois do login."""
+    return url_cliente().rstrip("/") + "/?abrir=ponto"
+
+
+templates.env.globals["workefood_entrar_url"] = url_entrar_cliente
 
 
 def assinatura(corpo: bytes, t: int | None = None, chave: str | None = None) -> str:

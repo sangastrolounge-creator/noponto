@@ -2,8 +2,18 @@
 {% block titulo %}{{ _('Entrar — {v1}', v1=(app_nome)) }}{% endblock %}
 {% from "_google_botao.html" import google_botao %}
 {% block formulario %}
+    {% set wf = (marca_atual() or {}).workefood %}
+    {% if wf %}
+    {# Ponto Workefood: o dono entra pela conta do Workefood (login único); a equipe, pelo celular. #}
+    <h1>{{ _('Bem-vindo ao Ponto!') }}</h1>
+    <p class="suave ent-sub">{{ _('Dono da loja: entre com a mesma conta do Workefood, sem outro cadastro.') }}</p>
+    <a class="botao ent-botao" href="{{ workefood_entrar_url() }}">{{ _('Entrar com a conta Workefood') }}</a>
+    <div class="ent-ou"><span>{{ _('equipe') }}</span></div>
+    <p class="suave ent-sub">{{ _('Funcionário ou gerente: entre com o celular (ou e-mail) e a senha criada pelo link do convite.') }}</p>
+    {% else %}
     <h1>{{ _('Bem-vindo de volta!') }}</h1>
     <p class="suave ent-sub">{{ _('Gestor entra com o e-mail. Funcionário entra com o celular.') }}</p>
+    {% endif %}
     {% if erro %}<div class="aviso erro">{{ _(erro) }}</div>{% endif %}
     {% if flash %}<div class="aviso {{ 'erro' if flash.tipo == 'erro' }}">{{ flash.texto }}</div>{% endif %}
     <form method="post" action="/entrar">
@@ -12,13 +22,13 @@
       <div class="campo"><div class="ent-rotulo"><label for="senha">{{ _('Senha') }}</label><a class="pequeno" href="/esqueci">{{ _('Esqueci a senha') }}</a></div>
         <div class="ent-senha"><input id="senha" type="password" name="senha" required autocomplete="current-password">
         <button type="button" class="ent-olho" data-olho="senha" aria-label="{{ _('Mostrar a senha') }}" aria-pressed="false"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg></button></div></div>
-      <button class="botao ent-botao" type="submit">{{ _('Entrar') }}</button>
+      <button class="botao {{ 'claro' if wf }} ent-botao" type="submit">{{ _('Entrar') }}</button>
     </form>
     {% if google_ok %}
     <div class="ent-ou"><span>{{ _('ou') }}</span></div>
     {{ google_botao('/entrar/google', _('Continuar com o Google')) }}
     {% endif %}
-    <p class="ent-troca">{% if cadastro_aberto %}{{ _('Sua empresa ainda não usa?') }} <a href="/cadastro">{{ _('Criar conta grátis') }}</a>{% endif %}</p>
+    <p class="ent-troca">{% if cadastro_aberto and not wf %}{{ _('Sua empresa ainda não usa?') }} <a href="/cadastro">{{ _('Criar conta grátis') }}</a>{% endif %}</p>
 {% endblock %}
 {% block depois %}
   <p class="suave pequeno ent-nota">{{ _('Funcionário sem senha: peça o link de acesso ao seu gestor.') }}</p>

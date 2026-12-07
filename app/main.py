@@ -289,6 +289,11 @@ def manifest(request: Request):
         nome = curto = core.nome_eua(plat["nome"])
         with i18n.no_idioma("en"):
             lingua, descricao = "en-US", i18n._(descricao)
+    marca = parceiros.marca_do_host(request)
+    icones = "/static/icone-{}.png?v=4"
+    if marca and marca.get("workefood"):   # Ponto Workefood: nome e ícone do Workefood no app instalado
+        nome = curto = marca["nome"]
+        icones = "/static/workefood/icone-{}.png?v=1"
     return JSONResponse({
         "name": nome,
         "short_name": curto,
@@ -297,8 +302,8 @@ def manifest(request: Request):
         "lang": lingua, "description": descricao,
         "categories": ["business", "productivity"],
         "icons": [
-            {"src": "/static/icone-192.png?v=4", "sizes": "192x192", "type": "image/png"},
-            {"src": "/static/icone-512.png?v=4", "sizes": "512x512", "type": "image/png"},
+            {"src": icones.format(192), "sizes": "192x192", "type": "image/png"},
+            {"src": icones.format(512), "sizes": "512x512", "type": "image/png"},
         ]}, media_type="application/manifest+json")
 
 
