@@ -324,6 +324,8 @@ def inicio(request: Request, db: Session = Depends(get_db)):
     u = db.get(Usuario, request.session.get("uid") or 0)
     if u and u.ativo:
         return ir(destino_inicial(u))
+    if workefood.no_dominio(request):   # ponto.workefood.com.br: direto para o login, sem página de vendas
+        return ir("/entrar")
     if paises.pais_do_host(request) == "US":   # site americano (dataworke.com)
         return render(request, "us/site_inicio.html", pais_tela="US",
                       planos=master.planos_a_venda(db, "US"),
@@ -337,6 +339,8 @@ def inicio(request: Request, db: Session = Depends(get_db)):
 
 @app.get("/cadastro")
 def cadastro_form(request: Request, plano: int = 0, google: int = 0, db: Session = Depends(get_db)):
+    if workefood.no_dominio(request):   # quem contrata o Ponto Workefood é a área do cliente do Workefood
+        return ir("/entrar")
     if paises.pais_do_host(request) == "US":
         if not master.plataforma()["cadastro_eua_aberto"]:   # antes da cobrança: lista de espera
             return render(request, "us/lista_espera.html", pais_tela="US", erro=None, enviado=False, v={})
