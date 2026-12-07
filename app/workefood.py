@@ -123,7 +123,7 @@ def _texto(v, n: int) -> str:
     return re.sub(r"\s+", " ", str(v or "")).strip()[:n]
 
 
-def parceiro_workefood(db) -> Parceiro | None:
+def parceiro_workefood(db, avisar: bool = True) -> Parceiro | None:
     """Parceiro de marca própria do Ponto Workefood (criado na primeira vez, se houver domínio)."""
     d = dominio()
     if not d:
@@ -136,7 +136,8 @@ def parceiro_workefood(db) -> Parceiro | None:
                    marca_cor=MARCA_COR, dominio=d, aceite_em=banco.agora())
     db.add(par)
     db.flush()
-    parceiros.marcas_mudaram()
+    if avisar:
+        parceiros.marcas_mudaram()
     return par
 
 

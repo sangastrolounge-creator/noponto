@@ -47,6 +47,10 @@ def main():
         from app import master
         master.criar_empresa(db, "Plataforma", "Dono", "dono@plataforma.com", "segredo1")
 
+    # ---- antes de qualquer conta, o endereço já mostra a marca Ponto Workefood
+    t = cli().get("/entrar").text
+    assert "/static/workefood/logo-tela-clara.png" in t and "Entrar com a conta Workefood" in t
+
     conta = {"tenant": TENANT, "empresa": "Bar do Zé", "responsavel": "Zé Silva",
              "email": "ze@bar.com", "cpf_cnpj": "12.345.678/0001-90", "ativo": True}
 

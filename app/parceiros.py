@@ -101,6 +101,9 @@ def marca_do_host(request: Request) -> dict | None:
     if _dominios is None:
         with SessionLocal() as db:
             from . import workefood
+            # Ponto Workefood: a marca existe desde que o endereço foi configurado (antes da primeira conta)
+            if workefood.dominio() and workefood.parceiro_workefood(db, avisar=False):
+                db.commit()
             _dominios = {p.dominio: {"id": p.id, "nome": p.marca_nome or p.escritorio or p.nome,
                                      "logo": p.marca_logo, "cor": p.marca_cor,
                                      # Ponto Workefood: logo, ícones e entrada pela conta do Workefood
