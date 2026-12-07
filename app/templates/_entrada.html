@@ -5,12 +5,36 @@
 {% from "_marca.html" import logo_nome %}
 {% from "_idioma.html" import seletor %}
 {% set c1 = plat.entrada_cor1 or '#4f46e5' %}{% set c2 = plat.entrada_cor2 or '#0ea5e9' %}
-<div class="ent" style="--ent1:{{ c1 }};--ent2:{{ c2 }}">
+{% set wf_site = (marca_atual() or {}).workefood %}
+{% if wf_site %}
+{# Ponto Workefood: o mesmo cabeçalho do site do Workefood, com "Ponto Eletrônico" marcado. #}
+{% set s = workefood_site() %}
+<header class="wf-topo">
+  <div class="wf-envolve">
+    <a class="wf-logo" href="{{ s }}/" aria-label="Workefood"><img src="/static/workefood/logo-tela-clara.png?v=1" alt="Workefood"></a>
+    <nav class="wf-menu" aria-label="{{ _('Principal') }}">
+      <a href="{{ s }}/#recursos">{{ _('Recursos') }}</a>
+      <a href="{{ s }}/#delivery">Delivery</a>
+      <a href="{{ s }}/#modulos">{{ _('Módulos e preços') }}</a>
+      <a href="{{ s }}/#duvidas">{{ _('Dúvidas') }}</a>
+      <a href="{{ s }}/suporte/">{{ _('Suporte') }}</a>
+      <a href="/entrar" class="ativo" aria-current="page">{{ _('Ponto Eletrônico') }}</a>
+    </nav>
+    <div class="wf-acoes">
+      <a class="wf-entrar" href="{{ workefood_cliente() }}/">{{ _('Área do cliente') }}</a>
+      <a class="botao wf-teste" href="{{ s }}/#teste-gratis">{{ _('Teste grátis') }}</a>
+    </div>
+  </div>
+</header>
+{% endif %}
+<div class="ent{{ ' ent-wf' if wf_site }}" style="--ent1:{{ c1 }};--ent2:{{ c2 }}">
   <section class="ent-lado">
+    {% if not wf_site %}
     <header class="ent-topo">
       <a class="ent-marca" href="/">{{ logo_nome() }}</a>
       {{ seletor("ent-idiomas") }}
     </header>
+    {% endif %}
     <div class="ent-miolo">
       <div class="ent-cartao">
         {% block formulario %}{% endblock %}
@@ -29,7 +53,7 @@
     </div>
     {% else %}
     <div class="ent-cena">
-      <div class="ent-cena-logo"><img src="/static/icone-512.png?v=4" alt=""></div>
+      <div class="ent-cena-logo"><img src="{{ '/static/workefood/icone-512.png?v=1' if wf_site else '/static/icone-512.png?v=4' }}" alt=""></div>
       <div class="ent-chip c1"><span class="ponto verde"></span>{{ _('Entrada registrada') }} <b>08:00</b></div>
       <div class="ent-chip c2"><span class="ponto azul"></span>{{ _('Escala da semana publicada') }}</div>
       <div class="ent-chip c3"><span class="ponto roxo"></span>{{ _('Fechamento pronto para a folha') }}</div>

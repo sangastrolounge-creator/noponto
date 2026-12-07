@@ -32,6 +32,44 @@ def imagens(plat: dict | None = None) -> list[str]:
     return [n for n in (plat.get("entrada_imagens") or "").split(",") if NOME_IMG.match(n)]
 
 
+# Ponto Workefood (ponto.<domínio do Workefood>): fotos próprias, separadas das do Data Worke.
+CHAVE_WF = "entrada_imagens_workefood"
+_cache_wf: list[str] | None = None
+
+
+def imagens_workefood() -> list[str]:
+    global _cache_wf
+    if _cache_wf is None:
+        with banco.SessionLocal() as db:
+            c = db.get(Config, CHAVE_WF)
+            _cache_wf = [n for n in (c.valor if c else "").split(",") if NOME_IMG.match(n)]
+    return list(_cache_wf)
+
+
+def _lista(grupo: str) -> list[str]:
+    return imagens_workefood() if grupo == "workefood" else imagens()
+
+
+def _gravar(db: Session, grupo: str, lista: list[str]) -> None:
+    global _cache_wf
+    if grupo == "workefood":
+        c = db.get(Config, CHAVE_WF)
+        if c:
+            c.valor = ",".join(lista)
+        else:
+            db.add(Config(chave=CHAVE_WF, valor=",".join(lista)))
+        db.commit()
+        _cache_wf = None
+    else:
+        db.get(Plataforma, 1).entrada_imagens = ",".join(lista)
+        db.commit()
+        plataforma_mudou()
+
+
+def _volta(grupo: str):
+    return ir("/master/entrada#workefood" if grupo == "workefood" else "/master/entrada")
+
+
 def contexto() -> dict:
     """O que as telas de entrada usam (vai para o render de entrar/cadastro)."""
     p = plataforma()
@@ -51,8 +89,10 @@ def imagem(nome: str):
 # ------------------------------------------------------------------ Painel Master
 @rota.get("/master/entrada")
 def tela(request: Request, u: Usuario = Depends(admin_logado), db: Session = Depends(get_db)):
+    from . import workefood
     return render(request, "master/entrada.html", u=u, e=u.empresa, aba="master", sub="entrada",
                   p=db.get(Plataforma, 1), imgs=imagens(), MAX_IMAGENS=MAX_IMAGENS,
+                  wf_dominio=workefood.dominio(), imgs_wf=imagens_workefood(),
                   google_ok=google_configurado(), retorno_google=base_url(request) + "/entrar/google/volta",
                   google_id=google_credenciais()[0],
                   google_salvo_aqui=bool(db.get(Config, "google_client_secret")))
@@ -74,34 +114,33 @@ def salvar(request: Request, u: Usuario = Depends(admin_logado), db: Session = D
 
 
 @rota.post("/master/entrada/imagem", dependencies=CSRF)
-def enviar_imagem(request: Request, arquivo: UploadFile = File(...), u: Usuario = Depends(admin_logado),
-                  db: Session = Depends(get_db)):
-    atuais = imagens()
+def enviar_imagem(request: Request, arquivo: UploadFile = File(...), grupo: str = Form(""),
+                  u: Usuario = Depends(admin_logado), db: Session = Depends(get_db)):
+    grupo = "workefood" if grupo == "workefood" else ""
+    atuais = _lista(grupo)
     if len(atuais) >= MAX_IMAGENS:
         avisar(request, f"Use no máximo {MAX_IMAGENS} imagens. Remova uma antes de enviar outra.", "erro")
-        return ir("/master/entrada")
+        return _volta(grupo)
     dados = arquivo.file.read(MAX_BYTES + 1)
     ext = next((x for sig, x in TIPOS.items() if dados.startswith(sig)), None)
     if ext == "webp" and dados[8:12] != b"WEBP":
         ext = None
     if not dados or len(dados) > MAX_BYTES or not ext:
         avisar(request, "A imagem precisa ser JPG, PNG ou WebP de até 4 MB.", "erro")
-        return ir("/master/entrada")
+        return _volta(grupo)
     PASTA.mkdir(parents=True, exist_ok=True)
     nome = f"{secrets.token_hex(8)}.{ext}"
     (PASTA / nome).write_bytes(dados)
-    p = db.get(Plataforma, 1)
-    p.entrada_imagens = ",".join(atuais + [nome])
-    db.commit()
-    plataforma_mudou()
+    _gravar(db, grupo, atuais + [nome])
     avisar(request, "Imagem enviada. Com mais de uma, elas se revezam na tela de entrada.")
-    return ir("/master/entrada")
+    return _volta(grupo)
 
 
 @rota.post("/master/entrada/imagem/{nome}", dependencies=CSRF)
-def mexer_imagem(request: Request, nome: str, acao: str = Form("remover"),
+def mexer_imagem(request: Request, nome: str, acao: str = Form("remover"), grupo: str = Form(""),
                  u: Usuario = Depends(admin_logado), db: Session = Depends(get_db)):
-    lista = imagens()
+    grupo = "workefood" if grupo == "workefood" else ""
+    lista = _lista(grupo)
     if nome in lista:
         i = lista.index(nome)
         if acao == "remover":
@@ -111,11 +150,8 @@ def mexer_imagem(request: Request, nome: str, acao: str = Form("remover"),
         elif acao == "primeira" and i:
             lista.insert(0, lista.pop(i))
             avisar(request, "Esta imagem agora aparece primeiro.")
-        p = db.get(Plataforma, 1)
-        p.entrada_imagens = ",".join(lista)
-        db.commit()
-        plataforma_mudou()
-    return ir("/master/entrada")
+        _gravar(db, grupo, lista)
+    return _volta(grupo)
 
 
 # ------------------------------------------------------------------ Google

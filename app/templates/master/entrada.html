@@ -19,31 +19,44 @@
   </form>
 </div>
 
-<div class="cartao">
-  <h2>{{ _('Imagens ({v1} de {v2})', v1=imgs|length, v2=MAX_IMAGENS) }}</h2>
-  <p class="suave">{{ _('Aparecem do lado direito (no celular, numa faixa no alto). Com mais de uma, elas se revezam a cada 6 segundos. Sem imagens, aparece uma arte com o logo nas suas cores. Use fotos na horizontal, de pelo menos 1600 px de largura.') }}</p>
-  {% if imgs %}
+{% macro galeria(lista, grupo='') %}
+  {% if lista %}
   <div class="ent-galeria">
-    {% for n in imgs %}
+    {% for n in lista %}
     <figure>
       <img src="/entrada-img/{{ n }}" alt="">
       <figcaption>{% if loop.first %}<span class="etiqueta azul">{{ _('primeira') }}</span>{% else %}
-        <form method="post" action="/master/entrada/imagem/{{ n }}" class="inline"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="botao mini claro" name="acao" value="primeira">{{ _('Mostrar primeiro') }}</button></form>{% endif %}
-        <form method="post" action="/master/entrada/imagem/{{ n }}" class="inline" data-confirma="{{ _('Remover esta imagem?') }}"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="botao mini perigo" name="acao" value="remover">{{ _('Remover') }}</button></form>
+        <form method="post" action="/master/entrada/imagem/{{ n }}" class="inline"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="grupo" value="{{ grupo }}"><button class="botao mini claro" name="acao" value="primeira">{{ _('Mostrar primeiro') }}</button></form>{% endif %}
+        <form method="post" action="/master/entrada/imagem/{{ n }}" class="inline" data-confirma="{{ _('Remover esta imagem?') }}"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="grupo" value="{{ grupo }}"><button class="botao mini perigo" name="acao" value="remover">{{ _('Remover') }}</button></form>
       </figcaption>
     </figure>
     {% endfor %}
   </div>
   {% endif %}
-  {% if imgs|length < MAX_IMAGENS %}
+  {% if lista|length < MAX_IMAGENS %}
   <form method="post" action="/master/entrada/imagem" enctype="multipart/form-data" class="acoes" style="margin-top:14px">
-    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="grupo" value="{{ grupo }}">
     <input type="file" name="arquivo" accept="image/jpeg,image/png,image/webp" required>
     <button class="botao" type="submit">{{ _('Enviar imagem') }}</button>
     <span class="ajuda">{{ _('JPG, PNG ou WebP de até 4 MB.') }}</span>
   </form>
   {% endif %}
+{% endmacro %}
+
+<div class="cartao">
+  <h2>{{ _('Imagens ({v1} de {v2})', v1=imgs|length, v2=MAX_IMAGENS) }}</h2>
+  <p class="suave">{{ _('Aparecem do lado direito (no celular, numa faixa no alto). Com mais de uma, elas se revezam a cada 6 segundos. Sem imagens, aparece uma arte com o logo nas suas cores. Use fotos na horizontal, de pelo menos 1600 px de largura.') }}</p>
+  {{ galeria(imgs) }}
 </div>
+
+{% if wf_dominio %}
+<div class="cartao" id="workefood">
+  <h2>{{ _('Fotos do Ponto Workefood ({v1} de {v2})', v1=imgs_wf|length, v2=MAX_IMAGENS) }}</h2>
+  <p class="suave">{{ _('Só para a entrada de {v1}, que leva o cabeçalho do site do Workefood. As fotos ganham um tom laranja por cima. Sem fotos aqui, aparece a arte laranja com o logo.', v1=wf_dominio) }}
+    <a href="https://{{ wf_dominio }}/entrar" target="_blank" rel="noopener">{{ _('Ver a entrada do Ponto') }}</a></p>
+  {{ galeria(imgs_wf, 'workefood') }}
+</div>
+{% endif %}
 
 <div class="cartao" id="google">
   <h2>{{ _('Entrar com o Google') }} {% if google_ok %}<span class="etiqueta verde">{{ _('ligado') }}</span>{% else %}<span class="etiqueta">{{ _('desligado') }}</span>{% endif %}</h2>

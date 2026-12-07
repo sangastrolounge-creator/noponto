@@ -79,7 +79,15 @@ def url_entrar_cliente() -> str:
     return url_cliente().rstrip("/") + "/?abrir=ponto"
 
 
+def url_site() -> str:
+    """Site do Workefood (cabeçalho da entrada do Ponto): a área do cliente sem o "/cliente"."""
+    u = url_cliente().rstrip("/")
+    return u[:-len("/cliente")] if u.endswith("/cliente") else u
+
+
 templates.env.globals["workefood_entrar_url"] = url_entrar_cliente
+templates.env.globals["workefood_site"] = url_site
+templates.env.globals["workefood_cliente"] = url_cliente
 
 
 def assinatura(corpo: bytes, t: int | None = None, chave: str | None = None) -> str:
