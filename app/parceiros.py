@@ -100,8 +100,11 @@ def marca_do_host(request: Request) -> dict | None:
     global _dominios
     if _dominios is None:
         with SessionLocal() as db:
+            from . import workefood
             _dominios = {p.dominio: {"id": p.id, "nome": p.marca_nome or p.escritorio or p.nome,
-                                     "logo": p.marca_logo, "cor": p.marca_cor}
+                                     "logo": p.marca_logo, "cor": p.marca_cor,
+                                     # Ponto Workefood: logo, ícones e entrada pela conta do Workefood
+                                     "workefood": p.dominio == workefood.dominio()}
                          for p in db.scalars(select(Parceiro).where(
                              Parceiro.dominio != "", Parceiro.marca_liberada.is_(True),
                              Parceiro.ativo.is_(True)))}

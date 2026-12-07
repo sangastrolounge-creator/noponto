@@ -139,7 +139,14 @@ def main():
     # ---- o endereço do Ponto Workefood abre direto o login (sem página de vendas nem cadastro)
     assert cli().get("/").headers["location"] == "/entrar"
     assert cli().get("/cadastro").headers["location"] == "/entrar"
-    assert cli().get("/entrar").status_code == 200
+    entrar = cli().get("/entrar").text
+    assert "Entrar com a conta Workefood" in entrar and "https://workefood.com.br/cliente/?abrir=ponto" in entrar
+    assert "/static/workefood/logo-tela-clara.png" in entrar and "/static/workefood/icone-192.png" in entrar
+    assert "Criar conta grátis" not in entrar and "Data Worke" not in entrar
+    m = cli().get("/manifest.webmanifest").json()
+    assert m["name"] == "Ponto Workefood" and "workefood/icone-192" in m["icons"][0]["src"]
+    assert "Entrar com a conta Workefood" not in cli("dataworke.com.br").get("/entrar").text
+    assert "Ponto Workefood" not in cli("dataworke.com.br").get("/manifest.webmanifest").json()["name"]
     assert cli("dataworke.com.br").get("/").status_code == 200
 
     # ---- sem segredo configurado, as rotas não existem

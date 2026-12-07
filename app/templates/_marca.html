@@ -2,7 +2,11 @@
 {% macro logo_nome(classe='') -%}
 {%- set mp = marca_atual() -%}
 {%- if mp -%}
+{%- if mp.workefood and not mp.logo -%}
+<span class="logo-nome {{ classe }}"><img class="ln-claro" src="/static/workefood/logo-tela-clara.png?v=1" alt="Workefood" width="600" height="124"><img class="ln-escuro" src="/static/workefood/logo-tela-escura.png?v=1" alt="Workefood" width="600" height="124"></span>
+{%- else -%}
 <span class="logo-nome logo-parceiro {{ classe }}">{% if mp.logo %}<img src="/marca-logo/{{ mp.logo }}" alt="{{ mp.nome }}">{% else %}<strong>{{ mp.nome }}</strong>{% endif %}</span>
+{%- endif -%}
 {%- else -%}
 {%- if pais_tela() == 'US' -%}{# EUA: logo com "Management solutions" #}
 <span class="logo-nome {{ classe }}"><img class="ln-claro" src="/static/logo-nome-us.png?v=1" alt="{{ app_nome }}" width="900" height="178"><img class="ln-escuro" src="/static/logo-nome-us-escuro.png?v=1" alt="{{ app_nome }}" width="900" height="178"></span>
