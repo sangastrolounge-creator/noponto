@@ -78,7 +78,7 @@ def problemas(db: Session, e) -> list[dict]:
                               "entrada": None, "turno": t, "sugestao": regras.para_local(e, b.momento),
                               "batida": b})
     if paises.e_brasil(e) and e.extra_so_autorizada:
-        for r in apuracao.apurar(db, e, ini, hoje, semana=False):
+        for r in paises.regras_de(e).apurar(db, e, ini, hoje):
             for x in r["dias"]:
                 if x.get("extra_pendente"):
                     lista.append({"chave": f"x-{r['u'].id}-{x['dia'].isoformat()}", "tipo": "extra",
