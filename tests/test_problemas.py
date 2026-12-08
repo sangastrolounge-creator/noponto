@@ -189,7 +189,7 @@ def main():
         volta = db.scalar(select(Batida).where(Batida.usuario_id == ids["Ana"], Batida.dia == QUA,
                                                Batida.tipo == "entrada").order_by(Batida.id.desc()))
         assert not volta.conferida
-        assert db.scalar(select(Alerta.id).where(Alerta.tipo == "volta_intervalo", Alerta.texto.contains("30 min")))
+        assert db.scalar(select(Alerta.id).where(Alerta.tipo == "volta_intervalo", Alerta.texto.contains("12:30")))
         vid = volta.id
     tela = g.get("/painel/ponto/problemas").text
     assert "Volta antecipada do intervalo" in tela and "Saiu às 12:00 e voltou às 12:30" in tela
