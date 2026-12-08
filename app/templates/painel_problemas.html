@@ -6,6 +6,35 @@
   <a class="botao claro" href="/painel/ponto">{{ _('Voltar para o ponto') }}</a>
 </div>
 
+{% if em_extra is defined %}
+<div class="cartao" id="extra">
+  <h2>{{ _('Em hora extra agora') }}</h2>
+  {% if em_extra %}
+  <div class="rolagem"><table>
+    <thead><tr><th>{{ _('Funcionário') }}</th><th>{{ _('Hoje') }}</th><th>{{ _('Situação') }}</th><th></th></tr></thead>
+    <tbody>
+    {% for j in em_extra %}
+    <tr>
+      <td><div class="pessoa-cel">{{ avatar(j.u, 26) }}<span class="nome-forte">{{ j.u.nome }}</span></div></td>
+      <td>{{ _('{v1} trabalhadas, jornada de {v2}', v1=fmt_min(j.minutos), v2=fmt_min(j.previsto)) }}<br><span class="suave pequeno">{{ _('{v1} além da jornada', v1=fmt_min(j.extra)) }}</span></td>
+      <td>{% if j.decisao and j.decisao.situacao == 'autorizada' %}<span class="etiqueta ok">{{ _('Autorizada por {v1}', v1=j.decisao.por) }}</span>{% else %}<span class="etiqueta alerta">{{ _('Sem autorização') }}</span>{% endif %}</td>
+      <td style="white-space:nowrap">{% if not (j.decisao and j.decisao.situacao == 'autorizada') %}
+        <form method="post" action="/painel/ponto/extra/autorizar" style="display:inline"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="usuario_id" value="{{ j.u.id }}"><input type="hidden" name="data" value="{{ j.dia.isoformat() }}"><button class="botao mini" type="submit">{{ _('Autorizar') }}</button></form>
+        <form method="post" action="/painel/ponto/extra/encerrar" style="display:inline"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="usuario_id" value="{{ j.u.id }}"><button class="botao mini claro" type="submit">{{ _('Pedir para encerrar') }}</button></form>{% endif %}</td>
+    </tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+  {% else %}<div class="vazio">{{ _('Ninguém está em hora extra agora.') }}</div>{% endif %}
+  <form method="post" action="/painel/ponto/extra/autorizar" class="linha-form" style="margin-top:12px;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));align-items:end">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <div class="campo"><label for="xa-u">{{ _('Autorizar hora extra com antecedência') }}</label><select id="xa-u" name="usuario_id">{% for p in equipe %}<option value="{{ p.id }}">{{ p.nome }}</option>{% endfor %}</select></div>
+    <div class="campo"><label for="xa-d">{{ _('Dia') }}</label><input id="xa-d" type="date" name="data" value="{{ hoje.isoformat() }}" min="{{ hoje.isoformat() }}"></div>
+    <div class="campo"><button class="botao claro" type="submit">{{ _('Autorizar') }}</button></div>
+  </form>
+</div>
+{% endif %}
+
 <form method="post" action="/painel/ponto/problemas" class="cartao">
   <input type="hidden" name="csrf" value="{{ csrf }}">
   {% if lista %}
@@ -15,6 +44,14 @@
     {% for p in lista %}
     <tr>
       <td><input type="checkbox" class="sel" name="sel_{{ p.chave }}" value="1" {{ 'checked' if p.sugestao }} aria-label="{{ _('Resolver') }}"></td>
+      {% if p.tipo == 'extra' %}
+      <td><div class="pessoa-cel">{{ avatar(p.u, 26) }}<span class="nome-forte">{{ p.u.nome }}</span></div></td>
+      <td style="white-space:nowrap">{{ DIAS[p.dia.weekday()] }} {{ p.dia|fdata('%d/%m') }}</td>
+      <td><span class="etiqueta alerta">{{ _('Hora extra sem autorização') }}</span><br><span class="suave pequeno">{{ _('Trabalhou {v1}, jornada de {v2}: {v3} de extra', v1=fmt_min(p.trabalhado), v2=fmt_min(p.previsto), v3=fmt_min(p.extra)) }}</span></td>
+      <td><label class="pequeno" for="h-{{ p.chave }}">{{ _('Pagar (horas:minutos)') }}</label><br><input id="h-{{ p.chave }}" type="text" inputmode="numeric" pattern="[0-9]{2}:[0-9]{2}" size="5" name="hora_{{ p.chave }}" value="{{ hhmm(p.extra) }}">
+        <br><button type="button" class="botao mini claro usar-inicio" data-alvo="hora_{{ p.chave }}" data-hora="{{ hhmm(p.extra) }}">{{ _('Pagar tudo') }}</button> <button type="button" class="botao mini claro usar-inicio" data-alvo="hora_{{ p.chave }}" data-hora="00:00">{{ _('Não contar') }}</button>
+        <br><input type="text" name="motivo_{{ p.chave }}" maxlength="300" placeholder="{{ _('Motivo, se pagar menos') }}" aria-label="{{ _('Motivo') }}"></td>
+      {% else %}
       <td><div class="pessoa-cel">{{ avatar(p.u, 26) }}<span class="nome-forte">{{ p.u.nome }}</span></div></td>
       <td style="white-space:nowrap">{{ DIAS[p.dia.weekday()] }} {{ p.dia|fdata('%d/%m') }}</td>
       <td>{% if p.tipo == 'sem_saida' %}<span class="etiqueta erro">{{ _('Saída esquecida') }}</span><br><span class="suave pequeno">{{ _('Entrou às {v1}', v1=p.entrada.strftime('%H:%M')) }}{% if p.turno %} · {{ _('escala {v1}–{v2}', v1=p.turno.inicio, v2=p.turno.fim) }}{% else %} · {{ _('sem escala') }}{% endif %}</span>
@@ -24,6 +61,7 @@
       <td><input type="time" name="hora_{{ p.chave }}" value="{{ p.sugestao.strftime('%H:%M') if p.sugestao else '' }}" aria-label="{{ _('Horário da entrada') if p.tipo in ('antecipada', 'volta_intervalo') else _('Horário da saída') }}">
         {% if p.tipo in ('antecipada', 'volta_intervalo') and p.inicio %}<br><button type="button" class="botao mini claro usar-inicio" data-alvo="hora_{{ p.chave }}" data-hora="{{ p.inicio.strftime('%H:%M') }}">{{ _('Considerar a partir de {v1}', v1=p.inicio.strftime('%H:%M')) }}</button>{% endif %}
         {% if p.tipo == 'sem_saida' and not p.sugestao %}<br><span class="ajuda">{{ _('Sem escala: informe o horário.') }}</span>{% endif %}</td>
+      {% endif %}
     </tr>
     {% endfor %}
     </tbody>
@@ -31,7 +69,7 @@
   <div class="acoes" style="margin-top:12px">
     <button class="botao" type="submit">{{ _('Resolver os marcados') }}</button>
   </div>
-  <p class="ajuda">{{ _('Saída esquecida: lança a saída no horário da linha. Entrada antecipada: com o horário marcado, a entrada fica como está; com outro horário, a marcação original é desconsiderada (continua guardada) e a entrada passa a contar a partir dele, com o motivo registrado. Tudo fica no histórico e no AEJ.') }}</p>
+  <p class="ajuda">{{ _('Saída esquecida: lança a saída no horário da linha. Entrada antecipada: com o horário marcado, a entrada fica como está; com outro horário, a marcação original é desconsiderada (continua guardada) e a entrada passa a contar a partir dele, com o motivo registrado. Tudo fica no histórico e no AEJ.') }}{% if br and e.extra_so_autorizada %} {{ _('Hora extra sem autorização: informe quanto pagar. O que ficar de fora não conta como hora extra (tempo particular, CLT art. 4º, §2º) e precisa de motivo. A marcação do ponto não muda.') }}{% endif %}</p>
   {% else %}
   <div class="vazio">{{ _('Nenhum problema de ponto nos últimos 14 dias.') }}</div>
   {% endif %}
@@ -51,6 +89,8 @@
     <div class="campo"><label for="ae">{{ _('Avisar quantos minutos antes de acabar a jornada do dia') }}</label><input id="ae" type="number" name="aviso_extra_min" min="0" max="720" value="{{ e.aviso_extra_min }}">
       <div class="ajuda">{{ _('Compara o que a pessoa já trabalhou hoje com a jornada do dia na escala. Você recebe um aviso quando falta esse tempo para acabar a jornada; os avisos de quem entrou em hora extra e de quem passou das 2 horas extras do dia (CLT, art. 59) vêm sempre. 0 = sem o aviso antecipado.') }}</div></div>
   </div>
+  {% if br %}<div class="campo"><label class="marcar"><input type="checkbox" name="extra_so_autorizada" value="1" {{ 'checked' if e.extra_so_autorizada }}> {{ _('Hora extra só com autorização') }}</label>
+    <div class="ajuda">{{ _('Quando a jornada acaba, o app pede para o funcionário bater a saída. Você autoriza a hora extra (antes ou na hora) ou pede para encerrar. A extra sem autorização aparece aqui para você decidir quanto pagar; o tempo que a pessoa ficou por escolha própria, sem trabalhar, pode ficar fora da extra (CLT, art. 4º, §2º), com o motivo. Hora efetivamente trabalhada com o seu conhecimento deve ser paga.') }}</div></div>{% endif %}
   <button class="botao claro" type="submit">{{ _('Salvar regras') }}</button>
 </form>
 {% endif %}

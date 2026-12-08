@@ -20,8 +20,9 @@
 {% set sem_intervalo = resultado|sum(attribute='sem_intervalo') %}
 {% set tem_int = resultado|sum(attribute='intervalo_suprimido') %}
 {% set tem_sob = resultado|sum(attribute='sobreaviso') %}
-{% if incompletos or pendentes or sem_intervalo or sem_escala or tem_int %}
+{% if incompletos or pendentes or sem_intervalo or sem_escala or tem_int or extra_sem_aut %}
 <div class="alerta">
+  {% if extra_sem_aut %}{{ _('Há {v1} dia(s) com hora extra sem autorização. Elas contam como extra até você decidir quanto pagar.', v1=extra_sem_aut) }} <a href="/painel/ponto/problemas">{{ _('Conferir em Problemas de ponto') }}</a>. {% endif %}
   {% if sem_escala %}{{ _('Há {v1} dia(s) trabalhado(s) sem escala. Eles não contam como hora extra até você definir o dia: ponha o horário na Escala (dia normal) ou marque Folga (extra de folga).', v1=(sem_escala)) }} <a href="/painel/escala">{{ _('Abrir a Escala') }}</a>. {% endif %}
   {% if incompletos %}{{ _('Há {v1} dia(s) com batida faltando neste período (contam como zero horas).', v1=(incompletos)) }} <a href="/painel/ponto?{{ consulta }}">{{ _('Corrigir no Ponto') }}</a>. {% endif %}
   {% if sem_intervalo %}{{ _('Há {v1} dia(s) em que o intervalo não foi batido (veja na folha de cada um).', v1=(sem_intervalo)) }} {% endif %}

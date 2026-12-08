@@ -74,6 +74,8 @@
   {% set so_totem = not gps_liberado(e) or antes_vigencia %}
   {% if antes_vigencia %}<p class="alerta" style="margin-top:14px">{{ _('Seu registro de ponto começa em {v1}. Até lá você pode conhecer o app; o ponto ainda não é registrado.', v1=(u.ponto_desde|fdata('%d/%m/%Y'))) }}</p>{% else %}
   {% if so_totem %}<p class="alerta" style="margin-top:14px">{{ _('Na sua empresa o ponto é batido no totem (o tablet da empresa).') }} {{ _('Use o seu PIN nele ou digite abaixo o código que aparece na tela.') if tem_totem else _('Fale com o gestor para ativar o totem.') }}</p>{% endif %}{% endif %}
+  {% if fim_jornada %}{% if fim_jornada.decisao and fim_jornada.decisao.situacao == 'autorizada' %}<p class="aviso pequeno" style="margin-top:14px" id="fim-jornada">{{ _('Hora extra autorizada pelo gestor hoje.') }}</p>
+  {% else %}<p class="alerta" style="margin-top:14px" id="fim-jornada">{{ _('Sua jornada de hoje terminou. Bata a saída, a menos que o gestor tenha autorizado hora extra.') }}</p>{% endif %}{% endif %}
   <button type="button" id="bater" class="botao-ponto {{ 'saida' if aberta }}" {{ 'hidden' if so_totem }}>{{ (_('Sair para o intervalo') if pausa and n == 1 else _('Bater saída')) if aberta else (_('Voltar do intervalo') if pausa and n == 2 else _('Bater ponto')) }}</button>
   {% if inicio_turno or volta_intervalo %}<dialog id="cedo" class="cartao" style="max-width:420px">
     <h2 style="margin-top:0">{{ _('Ainda não é o seu horário') }}</h2>

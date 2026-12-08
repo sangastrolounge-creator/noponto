@@ -6,7 +6,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from . import clt, regras
-from .db import (AjusteBanco, Ausencia, Batida, Empresa, Fechamento, FechamentoLinha,
+from .db import (AjusteBanco, Ausencia, Batida, Empresa, ExtraDecisao, Fechamento, FechamentoLinha,
                  Feriado, MotivoAjuste, Sobreaviso, Turno, Usuario)
 from .regras import VALIDA
 
@@ -158,6 +158,9 @@ def apurar(db: Session, e: Empresa, ini: date, fim: date, usuario_id: int | None
             .order_by(MotivoAjuste.criado_em)):
         motivos.setdefault((m.usuario_id, m.dia), []).append(m)
 
+    decisoes = {(x.usuario_id, x.dia): x for x in db.scalars(select(ExtraDecisao).where(
+        ExtraDecisao.empresa_id == e.id, ExtraDecisao.dia.between(ini, fim)).order_by(ExtraDecisao.id))}
+
     com_movimento = ({uid for uid, _ in list(turnos) + list(batidas) + list(ausencias)
                       + list(sobreavisos)} | set(ajustes))
     resultado = []
@@ -168,6 +171,7 @@ def apurar(db: Session, e: Empresa, ini: date, fim: date, usuario_id: int | None
                    faltas=0, falta_min=0, dias_ausencia=0, incompletos=0, noturno=0,
                    sem_intervalo=0, dsr_perdidos=0, dsr_perdido_min=0, dsr_extras=0,
                    sem_escala=0, sem_escala_min=0, intervalo_suprimido=0, sobreaviso=0,
+                   particular=0, extra_sem_autorizacao=0,
                    ajustes=sum(a.minutos for a in ajustes.get(uid, [])))
         # DSR: o descanso de cada um é a Folga marcada na escala dele, mais os feriados.
         # Sábado e domingo são dias como os outros.
@@ -259,6 +263,19 @@ def apurar(db: Session, e: Empresa, ini: date, fim: date, usuario_id: int | None
                 dif = 0
             extra = max(dif, 0)
             debito = max(-dif, 0)
+            # Hora extra só com autorização: a decisão do gestor define quanto conta.
+            dec, particular, extra_pendente = decisoes.get((uid, d)), 0, False
+            if extra and dec and dec.situacao == "particular":
+                particular = max(0, extra - (dec.pagar_min or 0))
+                extra -= particular
+                if particular:
+                    obs.append(f"tempo particular: {regras.fmt_min(particular)} fora da hora extra "
+                               f"(CLT, art. 4º, §2º). Motivo: {dec.motivo}")
+                    tot["particular"] += particular
+            elif extra and not dec and e.extra_so_autorizada:
+                extra_pendente = True
+                obs.append("hora extra sem autorização: confira em Problemas de ponto")
+                tot["extra_sem_autorizacao"] += 1
             if feriado:
                 obs.append(f"feriado: {feriado}")
             if aus:
@@ -301,6 +318,10 @@ def apurar(db: Session, e: Empresa, ini: date, fim: date, usuario_id: int | None
                 marcas.append("Intervalo suprimido")
             if sob:
                 marcas.append("Sobreaviso")
+            if particular:
+                marcas.append("Tempo particular")
+            if extra_pendente:
+                marcas.append("Extra sem autorização")
             mots = motivos.get((uid, d), [])
             if not falta:
                 tot["previsto"] += previsto
@@ -313,6 +334,7 @@ def apurar(db: Session, e: Empresa, ini: date, fim: date, usuario_id: int | None
                              especial=not trabalha and not sem_escala, sem_escala=sem_escala,
                              noturno=noturno, intervalo_suprimido=suprimido,
                              sobreaviso=sob, sobreavisos=sobreavisos.get((uid, d), []),
+                             particular=particular, extra_pendente=extra_pendente, decisao=dec,
                              motivos=mots))
             d += timedelta(days=1)
         if semana:
