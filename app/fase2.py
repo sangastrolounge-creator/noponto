@@ -261,7 +261,8 @@ def fechamento(request: Request, de: str = "", ate: str = "", setor: str = "",
                   fim=fim, resultado=resultado, fechados=fechados, motivo=motivo, hoje=hoje,
                   pendentes=pendentes, equipe=equipe, setores=setores.setores_da(db, e.id), setor=sid,
                   incompletos=sum(r["incompletos"] for r in resultado),
-                  sem_escala=sum(r.get("sem_escala", 0) for r in resultado))
+                  sem_escala=sum(r.get("sem_escala", 0) for r in resultado),
+                  extra_sem_aut=sum(r.get("extra_sem_autorizacao", 0) for r in resultado))
 
 
 @rota.post("/painel/fechamento", dependencies=CSRF)

@@ -1451,7 +1451,13 @@ def app_hoje(request: Request, codigo: str = "", u: Usuario = Depends(usuario_lo
         fim_int = regras.volta_do_intervalo(db, e, turno)
         if fim_int and fim_int > al and regras.intervalo(turno)[1] > al:
             volta_intervalo, antecipa_min = fim_int, e.intervalo_antecipado_min
-    resp = render(request, "app_hoje.html", u=u, e=e, aba="hoje", dia=dia, agora=al,
+    fim_jornada = None   # hora extra só com autorização: a jornada do dia acabou e o ponto segue aberto
+    if aberta and e.extra_so_autorizada and paises.e_brasil(e):
+        from . import extra as horas_extra
+        j = horas_extra.jornada_de_hoje(db, e, u)
+        if j and j["minutos"] >= j["previsto"]:
+            fim_jornada = j
+    resp = render(request, "app_hoje.html", u=u, e=e, aba="hoje", dia=dia, agora=al, fim_jornada=fim_jornada,
                   aberta=aberta, turno=turno, batidas=batidas, proximos=proximos, inicio_turno=inicio_turno,
                   volta_intervalo=volta_intervalo, antecipa_min=antecipa_min,
                   tarefas=regras.tarefas_do_dia(db, e, dia, u),

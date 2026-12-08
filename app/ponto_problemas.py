@@ -8,17 +8,22 @@
 - Entrada antecipada (regra): a entrada feita mais de X min antes do turno é registrada (a Portaria
   proíbe restringir o horário, art. 74, I) e fica "para conferir" (`batidas.conferida = False`): o
   gestor mantém o horário marcado ou considera a partir de outro, com a marcação original
-  desconsiderada e o motivo registrado."""
-from datetime import datetime, timedelta
+  desconsiderada e o motivo registrado.
+- Hora extra só com autorização (Brasil, regra): a extra de um dia já encerrado sem autorização fica
+  aqui. O gestor paga inteira ou informa quanto pagar; o resto fica fora da extra como tempo
+  particular (CLT, art. 4º, §2º), com o motivo. Quem está em hora extra agora aparece em cima, com
+  Autorizar e Pedir para encerrar."""
+from datetime import date, datetime, timedelta
 
 from fastapi import APIRouter, BackgroundTasks, Depends, Form, Request
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from . import apuracao, push, regras
+from . import apuracao, paises, push, regras
 from . import db as banco
+from . import extra as horas_extra
 from .core import HORA_RE, avisar, exigir_csrf, gestor_logado, ir, pode, render
-from .db import Batida, Turno, Usuario, get_db
+from .db import Batida, ExtraDecisao, Turno, Usuario, get_db
 
 rota = APIRouter()
 CSRF = [Depends(exigir_csrf)]
@@ -72,7 +77,18 @@ def problemas(db: Session, e) -> list[dict]:
                 lista.append({"chave": f"a-{b.id}", "tipo": "auto", "u": u, "dia": dia,
                               "entrada": None, "turno": t, "sugestao": regras.para_local(e, b.momento),
                               "batida": b})
+    if paises.e_brasil(e) and e.extra_so_autorizada:
+        for r in apuracao.apurar(db, e, ini, hoje, semana=False):
+            for x in r["dias"]:
+                if x.get("extra_pendente"):
+                    lista.append({"chave": f"x-{r['u'].id}-{x['dia'].isoformat()}", "tipo": "extra",
+                                  "u": r["u"], "dia": x["dia"], "turno": x["turno"], "extra": x["extra"],
+                                  "trabalhado": x["trabalhado"], "previsto": x["previsto"], "sugestao": None})
     return lista
+
+
+def _hhmm(m: int) -> str:
+    return f"{m // 60:02d}:{m % 60:02d}"
 
 
 def _hora_no_dia(base: datetime, hora: str, depois_de: datetime | None) -> datetime:
@@ -92,7 +108,12 @@ def tela(request: Request, u: Usuario = Depends(gestor_logado), db: Session = De
         from .paises.us import descanso
         extra = dict(descansos=descanso.para_revisar(db, e), pausas_ca=descanso.ativo(e),
                      RESPOSTAS_PAUSA=descanso.RESPOSTAS)
-    return render(request, "painel_problemas.html", u=u, e=e, aba="ponto",
+    br = paises.e_brasil(e)
+    if br and e.extra_so_autorizada:
+        extra.update(em_extra=horas_extra.em_extra_agora(db, e), hoje=regras.hoje(e),
+                     equipe=list(db.scalars(select(Usuario).where(
+                         Usuario.empresa_id == e.id, Usuario.ativo.is_(True)).order_by(Usuario.nome))))
+    return render(request, "painel_problemas.html", u=u, e=e, aba="ponto", br=br, hhmm=_hhmm,
                   lista=problemas(db, e), regras_dono=pode(u, "dono"), **extra)
 
 
@@ -108,6 +129,20 @@ async def resolver(request: Request, u: Usuario = Depends(gestor_logado), db: Se
         hora = str(form.get(f"hora_{p['chave']}", "")).strip()
         if not HORA_RE.match(hora):
             erros += 1
+            continue
+        if p["tipo"] == "extra":
+            h, m = map(int, hora.split(":"))
+            pagar, motivo = h * 60 + m, str(form.get(f"motivo_{p['chave']}", "")).strip()[:300]
+            if pagar > p["extra"] or (pagar < p["extra"] and len(motivo) < 3):
+                erros += 1
+                continue
+            situacao = "paga" if pagar == p["extra"] else "particular"
+            db.add(ExtraDecisao(empresa_id=e.id, usuario_id=p["u"].id, dia=p["dia"], situacao=situacao,
+                                pagar_min=pagar, motivo=motivo, por=u.nome, em=banco.agora()))
+            regras.registrar(db, e.id, u.nome, "hora extra conferida",
+                             f"{p['u'].nome}, {p['dia']:%d/%m}: extra de {regras.fmt_min(p['extra'])}, "
+                             f"paga {regras.fmt_min(pagar)}" + (f". Tempo particular: {motivo}" if motivo else "."))
+            feitos += 1
             continue
         if p["tipo"] in ("antecipada", "volta_intervalo"):
             b = p["batida"]
@@ -166,13 +201,60 @@ async def resolver(request: Request, u: Usuario = Depends(gestor_logado), db: Se
                if erros else f"{feitos} problema(s) resolvido(s).")
     else:
         avisar(request, "Marque os problemas que quer resolver e confira o horário." if not erros
-               else "Confira os horários: a saída precisa ser depois da entrada e não pode estar no futuro.", "erro")
+               else "Confira os horários: a saída precisa ser depois da entrada e não pode estar no futuro. "
+               "Na hora extra, o valor a pagar não pode passar da extra do dia e, se for menor, escreva o motivo.",
+               "erro")
     return ir("/painel/ponto/problemas")
+
+
+def _pessoa(db: Session, e, usuario_id: str) -> Usuario | None:
+    p = db.get(Usuario, int(usuario_id)) if str(usuario_id).isdigit() else None
+    return p if p and p.empresa_id == e.id else None
+
+
+@rota.post("/painel/ponto/extra/autorizar", dependencies=CSRF)
+def autorizar_extra(request: Request, tarefas: BackgroundTasks, usuario_id: str = Form(""), data: str = Form(""),
+                    u: Usuario = Depends(gestor_logado), db: Session = Depends(get_db)):
+    e = u.empresa
+    p = _pessoa(db, e, usuario_id)
+    try:
+        dia = date.fromisoformat(data)
+    except ValueError:
+        dia = None
+    if not paises.e_brasil(e) or not p or not dia or dia < regras.hoje(e) - timedelta(days=1):
+        avisar(request, "Escolha o funcionário e o dia (hoje ou depois).", "erro")
+        return ir("/painel/ponto/problemas#extra")
+    db.add(ExtraDecisao(empresa_id=e.id, usuario_id=p.id, dia=dia, situacao="autorizada", por=u.nome,
+                        em=banco.agora()))
+    regras.registrar(db, e.id, u.nome, "hora extra autorizada", f"{p.nome}, {dia:%d/%m}.")
+    db.commit()
+    tarefas.add_task(push.avisar_usuarios, [(p.id, "Hora extra autorizada",
+                                             f"O gestor autorizou hora extra para você em {dia:%d/%m}.")])
+    avisar(request, f"Hora extra de {p.nome} autorizada para {dia:%d/%m}.")
+    return ir("/painel/ponto/problemas#extra")
+
+
+@rota.post("/painel/ponto/extra/encerrar", dependencies=CSRF)
+def pedir_encerrar(request: Request, tarefas: BackgroundTasks, usuario_id: str = Form(""),
+                   u: Usuario = Depends(gestor_logado), db: Session = Depends(get_db)):
+    e = u.empresa
+    p = _pessoa(db, e, usuario_id)
+    if not p:
+        avisar(request, "Funcionário não encontrado.", "erro")
+        return ir("/painel/ponto/problemas#extra")
+    regras.registrar(db, e.id, u.nome, "pedido para encerrar o expediente", f"{p.nome}: hora extra não autorizada.")
+    db.commit()
+    tarefas.add_task(push.avisar_usuarios, [(p.id, "Encerre o expediente",
+                                             "Sua jornada de hoje terminou e a hora extra não foi autorizada. "
+                                             "Bata a saída.")])
+    avisar(request, f"{p.nome} recebeu o pedido para bater a saída.")
+    return ir("/painel/ponto/problemas#extra")
 
 
 @rota.post("/painel/config/regras-ponto", dependencies=CSRF)
 def regras_ponto(request: Request, entrada_antecipada_min: str = Form("0"), saida_auto_min: str = Form("0"),
                  aviso_extra_min: str = Form("0"), intervalo_antecipado_min: str = Form("0"),
+                 extra_so_autorizada: str = Form(""),
                  u: Usuario = Depends(gestor_logado), db: Session = Depends(get_db)):
     e = u.empresa
     vals = [entrada_antecipada_min.strip() or "0", saida_auto_min.strip() or "0", aviso_extra_min.strip() or "0",
@@ -181,10 +263,13 @@ def regras_ponto(request: Request, entrada_antecipada_min: str = Form("0"), said
         avisar(request, "Use minutos entre 0 e 720 (0 = desligado).", "erro")
         return ir("/painel/ponto/problemas#regras")
     e.entrada_antecipada_min, e.saida_auto_min, e.aviso_extra_min, e.intervalo_antecipado_min = map(int, vals)
+    if paises.e_brasil(e):
+        e.extra_so_autorizada = bool(extra_so_autorizada)
     regras.registrar(db, e.id, u.nome, "regras automáticas do ponto",
                      f"Sinalizar entrada mais de {e.entrada_antecipada_min} min antes (0 = desligado); "
                      f"volta do intervalo mais de {e.intervalo_antecipado_min} min antes (0 = desligado); "
-                     f"avisar saída esquecida {e.saida_auto_min} min depois do fim (0 = 60 min).")
+                     f"avisar saída esquecida {e.saida_auto_min} min depois do fim (0 = 60 min); "
+                     f"hora extra só com autorização: {'sim' if e.extra_so_autorizada else 'não'}.")
     db.commit()
     avisar(request, "Regras do ponto salvas.")
     return ir("/painel/ponto/problemas#regras")

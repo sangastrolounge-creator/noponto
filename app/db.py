@@ -401,6 +401,8 @@ class Empresa(Base):
     aviso_extra_min: Mapped[int] = mapped_column(Integer, default=30)
     # volta do intervalo mais de X min antes de completar o intervalo da escala: sinalizada (0 = desligado)
     intervalo_antecipado_min: Mapped[int] = mapped_column(Integer, default=0)
+    # Brasil: hora extra só com autorização do gestor (a sem autorização fica para conferir)
+    extra_so_autorizada: Mapped[bool] = mapped_column(Boolean, default=False)
     # Pergunta ao funcionário "como foi o turno?" (1 a 5) quando ele bate a saída.
     avaliar_turno: Mapped[bool] = mapped_column(Boolean, default=True)
     # Configuração guiada (triagem): respostas e o que foi preparado a partir delas.
@@ -727,6 +729,23 @@ class MotivoExtra(Base):
     usuario_id: Mapped[int] = mapped_column(ForeignKey("usuarios.id", ondelete="CASCADE"), index=True)
     dia: Mapped[date] = mapped_column(Date)
     texto: Mapped[str] = mapped_column(String(200), default="")
+    por: Mapped[str] = mapped_column(String(120), default="")
+    em: Mapped[datetime] = mapped_column(DateTime, default=agora)
+
+
+class ExtraDecisao(Base):
+    """Brasil: o que o gestor decidiu sobre a hora extra de um dia.
+    autorizada = liberada antes ou durante; paga = conferida depois e paga inteira;
+    particular = parte do tempo não conta como extra (CLT, art. 4º, §2º: ficou por escolha própria),
+    com o motivo. A marcação do ponto nunca muda: só o tratamento na apuração."""
+    __tablename__ = "extra_decisoes"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    empresa_id: Mapped[int] = mapped_column(ForeignKey("empresas.id"), index=True)
+    usuario_id: Mapped[int] = mapped_column(ForeignKey("usuarios.id", ondelete="CASCADE"), index=True)
+    dia: Mapped[date] = mapped_column(Date)
+    situacao: Mapped[str] = mapped_column(String(12))
+    pagar_min: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    motivo: Mapped[str] = mapped_column(String(300), default="")
     por: Mapped[str] = mapped_column(String(120), default="")
     em: Mapped[datetime] = mapped_column(DateTime, default=agora)
 
@@ -1634,6 +1653,7 @@ COLUNAS_NOVAS = [
     ("usuarios", "local_id", "INTEGER"),
     ("empresas", "aviso_extra_min", "INTEGER NOT NULL DEFAULT 30"),
     ("empresas", "intervalo_antecipado_min", "INTEGER NOT NULL DEFAULT 0"),
+    ("empresas", "extra_so_autorizada", "BOOLEAN NOT NULL DEFAULT 0"),
     ("empresas", "intervalo_minimo_min", "INTEGER NOT NULL DEFAULT 60"),
     ("ausencias", "abono_dias", "INTEGER NOT NULL DEFAULT 0"),
     ("fechamento_linhas", "intervalo_suprimido", "INTEGER NOT NULL DEFAULT 0"),
