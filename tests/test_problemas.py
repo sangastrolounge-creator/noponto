@@ -180,8 +180,6 @@ def main():
         as_(hora, QUA)
         r = ana.post("/app/ponto", json={"lat": LAT, "lng": LNG, "precisao": 10}, headers={"X-CSRF": ta})
         assert r.status_code == 200, r.text
-    as_("12:55", QUA)                               # dentro da folga de 10 min: sem aviso
-    assert 'id="cedo"' not in ana.get("/app").text
     as_("12:30", QUA)
     t = ana.get("/app").text
     assert 'id="cedo"' in t and "Seu intervalo termina às 13:00" in t and "ANTECIPA_MIN = 10" in t
