@@ -1451,8 +1451,14 @@ def app_hoje(request: Request, codigo: str = "", u: Usuario = Depends(usuario_lo
     proximos = list(db.scalars(select(Turno).where(
         Turno.usuario_id == u.id, Turno.data > dia,
         Turno.data <= dia + timedelta(days=7)).order_by(Turno.data)))
+    # Aviso de entrada antecipada: orienta a esperar o horário, sem bloquear (Portaria 671, art. 74, I)
+    inicio_turno = None
+    if not aberta and turno and not turno.folga and e.entrada_antecipada_min:
+        ini = regras.intervalo(turno)[0]
+        if ini > al:
+            inicio_turno = ini
     resp = render(request, "app_hoje.html", u=u, e=e, aba="hoje", dia=dia, agora=al,
-                  aberta=aberta, turno=turno, batidas=batidas, proximos=proximos,
+                  aberta=aberta, turno=turno, batidas=batidas, proximos=proximos, inicio_turno=inicio_turno,
                   tarefas=regras.tarefas_do_dia(db, e, dia, u),
                   push_chave=push.chave_publica(db),
                   avaliar_dia=None if aberta else avaliacao.pendente(db, u),
