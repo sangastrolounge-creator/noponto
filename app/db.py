@@ -399,6 +399,8 @@ class Empresa(Base):
     saida_auto_min: Mapped[int] = mapped_column(Integer, default=0)
     # Avisa o gestor quando faltam X min para acabar a jornada do dia (hora extra no Brasil é diária; 0 = desligado).
     aviso_extra_min: Mapped[int] = mapped_column(Integer, default=30)
+    # volta do intervalo mais de X min antes de completar o intervalo da escala: sinalizada (0 = desligado)
+    intervalo_antecipado_min: Mapped[int] = mapped_column(Integer, default=0)
     # Pergunta ao funcionário "como foi o turno?" (1 a 5) quando ele bate a saída.
     avaliar_turno: Mapped[bool] = mapped_column(Boolean, default=True)
     # Configuração guiada (triagem): respostas e o que foi preparado a partir delas.
@@ -1634,6 +1636,7 @@ COLUNAS_NOVAS = [
     ("usuarios", "desligamento_obs", "VARCHAR(300) NOT NULL DEFAULT ''"),
     ("usuarios", "local_id", "INTEGER"),
     ("empresas", "aviso_extra_min", "INTEGER NOT NULL DEFAULT 30"),
+    ("empresas", "intervalo_antecipado_min", "INTEGER NOT NULL DEFAULT 0"),
     ("empresas", "intervalo_minimo_min", "INTEGER NOT NULL DEFAULT 60"),
     ("ausencias", "abono_dias", "INTEGER NOT NULL DEFAULT 0"),
     ("fechamento_linhas", "intervalo_suprimido", "INTEGER NOT NULL DEFAULT 0"),

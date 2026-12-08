@@ -75,10 +75,12 @@
   {% if antes_vigencia %}<p class="alerta" style="margin-top:14px">{{ _('Seu registro de ponto começa em {v1}. Até lá você pode conhecer o app; o ponto ainda não é registrado.', v1=(u.ponto_desde|fdata('%d/%m/%Y'))) }}</p>{% else %}
   {% if so_totem %}<p class="alerta" style="margin-top:14px">{{ _('Na sua empresa o ponto é batido no totem (o tablet da empresa).') }} {{ _('Use o seu PIN nele ou digite abaixo o código que aparece na tela.') if tem_totem else _('Fale com o gestor para ativar o totem.') }}</p>{% endif %}{% endif %}
   <button type="button" id="bater" class="botao-ponto {{ 'saida' if aberta }}" {{ 'hidden' if so_totem }}>{{ (_('Sair para o intervalo') if pausa and n == 1 else _('Bater saída')) if aberta else (_('Voltar do intervalo') if pausa and n == 2 else _('Bater ponto')) }}</button>
-  {% if inicio_turno %}<dialog id="cedo" class="cartao" style="max-width:420px">
+  {% if inicio_turno or volta_intervalo %}<dialog id="cedo" class="cartao" style="max-width:420px">
     <h2 style="margin-top:0">{{ _('Ainda não é o seu horário') }}</h2>
-    <p>{{ _('Seu turno começa às {v1}. Bata o ponto a partir desse horário.', v1=inicio_turno.strftime('%H:%M')) }}</p>
+    {% if inicio_turno %}<p>{{ _('Seu turno começa às {v1}. Bata o ponto a partir desse horário.', v1=inicio_turno.strftime('%H:%M')) }}</p>
     <p class="suave pequeno">{{ _('A marcação antes do turno vai para o gestor conferir e não conta como hora extra sem autorização.') }}</p>
+    {% else %}<p>{{ _('Seu intervalo termina às {v1}. Volte a bater o ponto a partir desse horário.', v1=volta_intervalo.strftime('%H:%M')) }}</p>
+    <p class="suave pequeno">{{ _('O intervalo é um direito seu. A volta antes do fim vai para o gestor conferir.') }}</p>{% endif %}
     <div class="acoes" style="justify-content:flex-end">
       <button type="button" class="botao" id="cedo-voltar">{{ _('Voltar') }}</button>
       <button type="button" class="botao claro" id="cedo-bater">{{ _('Bater mesmo assim') }}</button>
@@ -243,8 +245,9 @@
     });
   }
   // Entrada muito antes do turno: o app orienta a esperar o horário, mas não bloqueia (Portaria 671, art. 74, I)
-  var INICIO_TURNO = {{ ("new Date('" ~ inicio_turno.strftime('%Y-%m-%dT%H:%M:%S') ~ "').getTime()") if inicio_turno else 'null' }};
-  var ANTECIPA_MIN = {{ e.entrada_antecipada_min or 0 }}, cedoOk = false;
+  {% set alvo_cedo = inicio_turno or volta_intervalo %}
+  var INICIO_TURNO = {{ ("new Date('" ~ alvo_cedo.strftime('%Y-%m-%dT%H:%M:%S') ~ "').getTime()") if alvo_cedo else 'null' }};
+  var ANTECIPA_MIN = {{ antecipa_min or 0 }}, cedoOk = false;
   botao.addEventListener("click", function (ev) {
     var dlgCedo = document.getElementById("cedo");
     if (INICIO_TURNO && !cedoOk && dlgCedo && Date.now() + desvio < INICIO_TURNO - ANTECIPA_MIN * 60000) {

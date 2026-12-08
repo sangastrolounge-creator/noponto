@@ -1452,13 +1452,18 @@ def app_hoje(request: Request, codigo: str = "", u: Usuario = Depends(usuario_lo
         Turno.usuario_id == u.id, Turno.data > dia,
         Turno.data <= dia + timedelta(days=7)).order_by(Turno.data)))
     # Aviso de entrada antecipada: orienta a esperar o horário, sem bloquear (Portaria 671, art. 74, I)
-    inicio_turno = None
+    inicio_turno, volta_intervalo, antecipa_min = None, None, 0
     if not aberta and turno and not turno.folga and e.entrada_antecipada_min:
         ini = regras.intervalo(turno)[0]
         if ini > al:
-            inicio_turno = ini
+            inicio_turno, antecipa_min = ini, e.entrada_antecipada_min
+    if not aberta and turno and not turno.folga and not inicio_turno and e.intervalo_antecipado_min:
+        fim_int = regras.volta_do_intervalo(db, e, turno)
+        if fim_int and fim_int > al and regras.intervalo(turno)[1] > al:
+            volta_intervalo, antecipa_min = fim_int, e.intervalo_antecipado_min
     resp = render(request, "app_hoje.html", u=u, e=e, aba="hoje", dia=dia, agora=al,
                   aberta=aberta, turno=turno, batidas=batidas, proximos=proximos, inicio_turno=inicio_turno,
+                  volta_intervalo=volta_intervalo, antecipa_min=antecipa_min,
                   tarefas=regras.tarefas_do_dia(db, e, dia, u),
                   push_chave=push.chave_publica(db),
                   avaliar_dia=None if aberta else avaliacao.pendente(db, u),
@@ -1540,7 +1545,8 @@ async def app_ponto(request: Request, tarefas_bg: BackgroundTasks,
     if b.tipo == "entrada" and b.atraso_min > u.empresa.tolerancia_min:
         msg += f" Atraso de {b.atraso_min} min."
     if b.tipo == "entrada" and not b.conferida:
-        msg += " Você bateu antes do horário do turno: o gestor vai conferir."
+        msg += (" Você voltou antes de completar o intervalo: o gestor vai conferir." if any(
+            a.tipo == "volta_intervalo" for a in alertas) else " Você bateu antes do horário do turno: o gestor vai conferir.")
     nsr = db.scalar(select(rep.RegistroRep.nsr).where(rep.RegistroRep.batida_id == b.id))
     if nsr:
         msg += f" Comprovante nº {nsr} em Meus comprovantes."

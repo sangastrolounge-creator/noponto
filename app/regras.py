@@ -234,6 +234,25 @@ def ponto_aberto(db: Session, u: Usuario) -> Batida | None:
     return None
 
 
+def volta_do_intervalo(db: Session, e: Empresa, t: Turno) -> datetime | None:
+    """Horário (local) em que o intervalo da escala se completa, depois da última saída do turno."""
+    if not t or not t.intervalo_min:
+        return None
+    saida = db.scalar(select(Batida).where(Batida.turno_id == t.id, Batida.tipo == "saida", VALIDA)
+                      .order_by(Batida.momento.desc()).limit(1))
+    return para_local(e, saida.momento) + timedelta(minutes=t.intervalo_min) if saida else None
+
+
+def volta_cedo_min(db: Session, e: Empresa, t: Turno, agora_l: datetime) -> int:
+    """Minutos que faltavam para completar o intervalo, se a volta veio antes da regra da empresa."""
+    if not e.intervalo_antecipado_min:
+        return 0
+    fim = volta_do_intervalo(db, e, t)
+    if not fim or agora_l >= fim - timedelta(minutes=e.intervalo_antecipado_min):
+        return 0
+    return int((fim - agora_l).total_seconds() // 60)
+
+
 def turno_para_entrada(db: Session, u: Usuario, agora_l: datetime) -> Turno | None:
     """Turno a que uma entrada pertence: do início menos 4 h até o fim."""
     d = agora_l.date()
@@ -550,6 +569,13 @@ def bater(db: Session, u: Usuario, lat: float | None, lng: float | None,
             b.dia, b.turno_id = t.data, t.id
             primeira = not db.scalar(select(Batida.id).where(
                 Batida.turno_id == t.id, VALIDA).limit(1))
+            volta = 0 if primeira else volta_cedo_min(db, e, t, agora_l)
+            if volta:
+                b.conferida = False
+                alertas.append(_alerta(
+                    db, u, "volta_intervalo",
+                    f"{u.nome} voltou do intervalo às {agora_l:%H:%M}, {fmt_min(volta)} antes de completar "
+                    f"o intervalo de {t.intervalo_min} min. Decida em Problemas de ponto se o tempo conta.", t.id))
             if antecipada:
                 b.conferida = False
                 alertas.append(_alerta(
