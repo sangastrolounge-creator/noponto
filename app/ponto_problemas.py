@@ -53,8 +53,17 @@ def problemas(db: Session, e) -> list[dict]:
                 sugestao = fim_l if fim_l and fim_l > ent_l else None
                 lista.append({"chave": f"s-{uid}-{dia.isoformat()}", "tipo": "sem_saida", "u": u,
                               "dia": dia, "entrada": ent_l, "turno": t, "sugestao": sugestao})
-        for b in bats:
+        for i, b in enumerate(bats):
             if b.tipo == "entrada" and not b.conferida and not b.manual and b.origem != "auto":
+                antes = bats[i - 1] if i else None
+                if antes is not None and antes.tipo == "saida":   # volta do intervalo antes de completá-lo
+                    fim_int = (regras.para_local(e, antes.momento) + timedelta(minutes=t.intervalo_min)
+                               if t and t.intervalo_min else None)
+                    lista.append({"chave": f"e-{b.id}", "tipo": "volta_intervalo", "u": u, "dia": dia,
+                                  "entrada": regras.para_local(e, b.momento), "turno": t,
+                                  "sugestao": regras.para_local(e, b.momento), "batida": b, "inicio": fim_int,
+                                  "saiu": regras.para_local(e, antes.momento)})
+                    continue
                 lista.append({"chave": f"e-{b.id}", "tipo": "antecipada", "u": u, "dia": dia,
                               "entrada": regras.para_local(e, b.momento), "turno": t,
                               "sugestao": regras.para_local(e, b.momento), "batida": b,
@@ -100,11 +109,12 @@ async def resolver(request: Request, u: Usuario = Depends(gestor_logado), db: Se
         if not HORA_RE.match(hora):
             erros += 1
             continue
-        if p["tipo"] == "antecipada":
+        if p["tipo"] in ("antecipada", "volta_intervalo"):
             b = p["batida"]
+            nome_ev = "entrada antecipada" if p["tipo"] == "antecipada" else "volta do intervalo antecipada"
             if hora == p["sugestao"].strftime("%H:%M"):
                 b.conferida = True
-                regras.registrar(db, e.id, u.nome, "entrada antecipada mantida",
+                regras.registrar(db, e.id, u.nome, f"{nome_ev} mantida",
                                  f"{p['u'].nome}, {p['dia']:%d/%m}, entrada às {hora}.")
             else:
                 quando = _hora_no_dia(p["sugestao"], hora, None)
@@ -114,9 +124,9 @@ async def resolver(request: Request, u: Usuario = Depends(gestor_logado), db: Se
                 b.anulada, b.anulada_por, b.anulada_em = True, u.nome, banco.agora()
                 b.conferida = True
                 regras.lancar_manual(db, p["u"], "entrada", quando,
-                                     f"Entrada antecipada considerada a partir de {hora} por {u.nome} "
+                                     f"{nome_ev.capitalize()} considerada a partir de {hora} por {u.nome} "
                                      f"(marcada às {p['sugestao']:%H:%M})")
-                regras.registrar(db, e.id, u.nome, "entrada antecipada ajustada",
+                regras.registrar(db, e.id, u.nome, f"{nome_ev} ajustada",
                                  f"{p['u'].nome}, {p['dia']:%d/%m}: marcada às {p['sugestao']:%H:%M}, "
                                  f"considerada a partir de {hora}.")
         elif p["tipo"] == "sem_saida":
@@ -162,16 +172,18 @@ async def resolver(request: Request, u: Usuario = Depends(gestor_logado), db: Se
 
 @rota.post("/painel/config/regras-ponto", dependencies=CSRF)
 def regras_ponto(request: Request, entrada_antecipada_min: str = Form("0"), saida_auto_min: str = Form("0"),
-                 aviso_extra_min: str = Form("0"),
+                 aviso_extra_min: str = Form("0"), intervalo_antecipado_min: str = Form("0"),
                  u: Usuario = Depends(gestor_logado), db: Session = Depends(get_db)):
     e = u.empresa
-    vals = [entrada_antecipada_min.strip() or "0", saida_auto_min.strip() or "0", aviso_extra_min.strip() or "0"]
+    vals = [entrada_antecipada_min.strip() or "0", saida_auto_min.strip() or "0", aviso_extra_min.strip() or "0",
+            intervalo_antecipado_min.strip() or "0"]
     if not all(v.isdigit() and int(v) <= 720 for v in vals):
         avisar(request, "Use minutos entre 0 e 720 (0 = desligado).", "erro")
         return ir("/painel/ponto/problemas#regras")
-    e.entrada_antecipada_min, e.saida_auto_min, e.aviso_extra_min = map(int, vals)
+    e.entrada_antecipada_min, e.saida_auto_min, e.aviso_extra_min, e.intervalo_antecipado_min = map(int, vals)
     regras.registrar(db, e.id, u.nome, "regras automáticas do ponto",
                      f"Sinalizar entrada mais de {e.entrada_antecipada_min} min antes (0 = desligado); "
+                     f"volta do intervalo mais de {e.intervalo_antecipado_min} min antes (0 = desligado); "
                      f"avisar saída esquecida {e.saida_auto_min} min depois do fim (0 = 60 min).")
     db.commit()
     avisar(request, "Regras do ponto salvas.")

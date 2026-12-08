@@ -2,7 +2,7 @@
 {% block conteudo %}
 <div class="cabecalho">
   <div><h1>{{ _('Problemas de ponto') }}</h1>
-    <p class="suave" style="margin:0">{{ _('Saídas esquecidas e entradas antecipadas dos últimos 14 dias. Confira o horário e resolva vários de uma vez.') }}</p></div>
+    <p class="suave" style="margin:0">{{ _('Saídas esquecidas, entradas antecipadas e voltas antecipadas do intervalo dos últimos 14 dias. Confira o horário e resolva vários de uma vez.') }}</p></div>
   <a class="botao claro" href="/painel/ponto">{{ _('Voltar para o ponto') }}</a>
 </div>
 
@@ -19,9 +19,10 @@
       <td style="white-space:nowrap">{{ DIAS[p.dia.weekday()] }} {{ p.dia|fdata('%d/%m') }}</td>
       <td>{% if p.tipo == 'sem_saida' %}<span class="etiqueta erro">{{ _('Saída esquecida') }}</span><br><span class="suave pequeno">{{ _('Entrou às {v1}', v1=p.entrada.strftime('%H:%M')) }}{% if p.turno %} · {{ _('escala {v1}–{v2}', v1=p.turno.inicio, v2=p.turno.fim) }}{% else %} · {{ _('sem escala') }}{% endif %}</span>
         {% elif p.tipo == 'antecipada' %}<span class="etiqueta alerta">{{ _('Entrada antecipada') }}</span><br><span class="suave pequeno">{{ _('Marcou às {v1}', v1=p.entrada.strftime('%H:%M')) }}{% if p.turno %} · {{ _('escala {v1}–{v2}', v1=p.turno.inicio, v2=p.turno.fim) }}{% endif %}</span>
+        {% elif p.tipo == 'volta_intervalo' %}<span class="etiqueta alerta">{{ _('Volta antecipada do intervalo') }}</span><br><span class="suave pequeno">{{ _('Saiu às {v1} e voltou às {v2}', v1=p.saiu.strftime('%H:%M'), v2=p.entrada.strftime('%H:%M')) }}{% if p.turno and p.turno.intervalo_min %} · {{ _('intervalo de {v1} min', v1=p.turno.intervalo_min) }}{% endif %}</span>
         {% else %}<span class="etiqueta alerta">{{ _('Saída automática para conferir') }}</span><br><span class="suave pequeno">{{ _('Registrada no fim da escala') }}</span>{% endif %}</td>
-      <td><input type="time" name="hora_{{ p.chave }}" value="{{ p.sugestao.strftime('%H:%M') if p.sugestao else '' }}" aria-label="{{ _('Horário da entrada') if p.tipo == 'antecipada' else _('Horário da saída') }}">
-        {% if p.tipo == 'antecipada' and p.inicio %}<br><button type="button" class="botao mini claro usar-inicio" data-alvo="hora_{{ p.chave }}" data-hora="{{ p.inicio.strftime('%H:%M') }}">{{ _('Considerar a partir de {v1}', v1=p.inicio.strftime('%H:%M')) }}</button>{% endif %}
+      <td><input type="time" name="hora_{{ p.chave }}" value="{{ p.sugestao.strftime('%H:%M') if p.sugestao else '' }}" aria-label="{{ _('Horário da entrada') if p.tipo in ('antecipada', 'volta_intervalo') else _('Horário da saída') }}">
+        {% if p.tipo in ('antecipada', 'volta_intervalo') and p.inicio %}<br><button type="button" class="botao mini claro usar-inicio" data-alvo="hora_{{ p.chave }}" data-hora="{{ p.inicio.strftime('%H:%M') }}">{{ _('Considerar a partir de {v1}', v1=p.inicio.strftime('%H:%M')) }}</button>{% endif %}
         {% if p.tipo == 'sem_saida' and not p.sugestao %}<br><span class="ajuda">{{ _('Sem escala: informe o horário.') }}</span>{% endif %}</td>
     </tr>
     {% endfor %}
@@ -43,6 +44,8 @@
   <div class="linha-form" style="grid-template-columns:repeat(auto-fit,minmax(240px,1fr))">
     <div class="campo"><label for="ea">{{ _('Sinalizar entrada feita mais de quantos minutos antes do turno') }}</label><input id="ea" type="number" name="entrada_antecipada_min" min="0" max="720" value="{{ e.entrada_antecipada_min }}">
       <div class="ajuda">{{ _('O ponto nunca é bloqueado (a Portaria 671 proíbe restringir o horário). A entrada aparece aqui para você decidir se o tempo antes do turno conta. 0 = desligado.') }}</div></div>
+    <div class="campo"><label for="ia">{{ _('Sinalizar volta do intervalo feita mais de quantos minutos antes de completá-lo') }}</label><input id="ia" type="number" name="intervalo_antecipado_min" min="0" max="720" value="{{ e.intervalo_antecipado_min }}">
+      <div class="ajuda">{{ _('Conta a partir da saída para o intervalo, pela duração do intervalo na escala. O app avisa o funcionário antes da batida e a volta aparece aqui para você decidir. O ponto nunca é bloqueado. 0 = desligado.') }}</div></div>
     <div class="campo"><label for="sa">{{ _('Saída esquecida: avisar quantos minutos depois do fim do turno') }}</label><input id="sa" type="number" name="saida_auto_min" min="0" max="720" value="{{ e.saida_auto_min }}">
       <div class="ajuda">{{ _('O funcionário recebe um lembrete, você recebe um alerta e a saída aparece aqui com o fim da escala sugerido. O sistema não marca a saída sozinho (Portaria 671). 0 = avisar 60 min depois.') }}</div></div>
     <div class="campo"><label for="ae">{{ _('Avisar quantos minutos antes de acabar a jornada do dia') }}</label><input id="ae" type="number" name="aviso_extra_min" min="0" max="720" value="{{ e.aviso_extra_min }}">

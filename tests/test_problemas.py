@@ -165,6 +165,42 @@ def main():
     tela = g.get("/painel/ponto/problemas").text
     assert "Caio Reis" in tela and "Bruno Lima" not in tela and f"sel_e-{ent_ana}" not in tela
     assert "Problemas (1)" in g.get("/painel/ponto").text
+
+    # ---- volta do intervalo antes de completá-lo: o app avisa, a volta é registrada e sinalizada
+    QUA = DOM + timedelta(days=3)
+    posta(g, "/painel/config/regras-ponto", tg, entrada_antecipada_min="30", saida_auto_min="0",
+          intervalo_antecipado_min="10")
+    with SessionLocal() as db:
+        from app.db import Empresa, Turno
+        assert db.scalar(select(Empresa.intervalo_antecipado_min)) == 10
+        tq = db.scalar(select(Turno).where(Turno.usuario_id == ids["Ana"], Turno.data == QUA))
+        tq.intervalo_min = 60
+        db.commit()
+    for hora in ("09:00", "12:00"):
+        as_(hora, QUA)
+        r = ana.post("/app/ponto", json={"lat": LAT, "lng": LNG, "precisao": 10}, headers={"X-CSRF": ta})
+        assert r.status_code == 200, r.text
+    as_("12:55", QUA)                               # dentro da folga de 10 min: sem aviso
+    assert 'id="cedo"' not in ana.get("/app").text
+    as_("12:30", QUA)
+    t = ana.get("/app").text
+    assert 'id="cedo"' in t and "Seu intervalo termina às 13:00" in t and "ANTECIPA_MIN = 10" in t
+    r = ana.post("/app/ponto", json={"lat": LAT, "lng": LNG, "precisao": 10}, headers={"X-CSRF": ta})
+    assert r.json()["tipo"] == "entrada" and "antes de completar o intervalo" in r.json()["mensagem"], r.text
+    with SessionLocal() as db:
+        volta = db.scalar(select(Batida).where(Batida.usuario_id == ids["Ana"], Batida.dia == QUA,
+                                               Batida.tipo == "entrada").order_by(Batida.id.desc()))
+        assert not volta.conferida
+        assert db.scalar(select(Alerta.id).where(Alerta.tipo == "volta_intervalo", Alerta.texto.contains("30 min")))
+        vid = volta.id
+    tela = g.get("/painel/ponto/problemas").text
+    assert "Volta antecipada do intervalo" in tela and "Saiu às 12:00 e voltou às 12:30" in tela
+    assert "Considerar a partir de 13:00" in tela
+    tp = csrf(g, "/painel/ponto/problemas")
+    g.post("/painel/ponto/problemas", data={"csrf": tp, f"sel_e-{vid}": "1", f"hora_e-{vid}": "12:30"})
+    with SessionLocal() as db:
+        assert db.get(Batida, vid).conferida and not db.get(Batida, vid).anulada
+    assert f"sel_e-{vid}" not in g.get("/painel/ponto/problemas").text
     print("OK: problemas de ponto e regras automáticas passou")
 
 
