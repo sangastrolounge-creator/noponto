@@ -1,0 +1,8 @@
+ponto: ok
+ausencias: ok
+relatorios: ok
+pagamento: ok
+ficha: ok
+apropriacao: ok
+ferias: ok
+janela colaboradores: {'topo': 120, 'base': 664, 'tela': 664, 'anim': 'none', 'janela': 544, 'lista': 417, 'itens': 4}
