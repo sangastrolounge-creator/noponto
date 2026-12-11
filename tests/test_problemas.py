@@ -94,6 +94,8 @@ def main():
     as_("08:00", SEG)
     t = ana.get("/app").text                       # o app orienta a esperar o horário, sem bloquear
     assert 'id="cedo"' in t and "09:00" in t and "ANTECIPA_MIN = 30" in t
+    # "Bater mesmo assim" libera a mesma variável que o botão confere (senão o aviso reabre e o ponto não bate)
+    assert "cedoOk = true; botao.click();" in t and 'cedoOk = true; document.getElementById("bater")' not in t
     r = ana.post("/app/ponto", json={"lat": LAT, "lng": LNG, "precisao": 10}, headers={"X-CSRF": ta})
     assert r.status_code == 200 and r.json()["tipo"] == "entrada", r.text
     assert "o gestor vai conferir" in r.json()["mensagem"]

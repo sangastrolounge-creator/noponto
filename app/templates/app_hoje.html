@@ -86,12 +86,7 @@
       <button type="button" class="botao claro" id="cedo-bater">{{ _('Bater mesmo assim') }}</button>
     </div>
   </dialog>
-  <script>
-    document.getElementById("cedo-voltar").onclick = function () { document.getElementById("cedo").close(); };
-    document.getElementById("cedo-bater").onclick = function () {
-      document.getElementById("cedo").close(); cedoOk = true; document.getElementById("bater").click();
-    };
-  </script>{% endif %}
+{% endif %}
   <div class="suave pequeno">{% if aberta %}{{ _('Você entrou às {v1}.', v1=(local(e, aberta.momento))) }}{% if pausa and n == 1 %} {{ _('Seu intervalo é de {v1} min: bata a saída ao parar e a entrada ao voltar.', v1=(turno.intervalo_min)) }}{% endif %}{% elif pausa and n == 2 %}{{ _('Você saiu para o intervalo às {v1}.', v1=(local(e, batidas[-1].momento))) }}{% elif not so_totem %}{{ _('Vamos conferir se você está na empresa.') }}{% endif %}</div>
   <div id="retorno" class="retorno" role="status" hidden></div>
   <div id="fila-offline" class="aviso pequeno" role="status" hidden></div>
@@ -205,6 +200,30 @@
     relogio.textContent = ("0" + d.getHours()).slice(-2) + ":" + ("0" + d.getMinutes()).slice(-2) + ":" + ("0" + d.getSeconds()).slice(-2);
   }, 1000);
   function mostrar(tipo, texto) { ret.hidden = false; ret.className = "retorno " + tipo; ret.textContent = texto; }
+  // Diagnóstico: conta ao servidor em que etapa a batida falhou no celular (sem posição nem foto).
+  var etapa = "", vigia = null;
+  function diag(nome, detalhe) {
+    try {
+      fetch("/app/diag", { method: "POST", keepalive: true, credentials: "same-origin", headers: { "X-CSRF": "{{ csrf }}" },
+        body: new URLSearchParams({ etapa: nome, detalhe: String(detalhe || "").slice(0, 250) + " | " + navigator.userAgent.slice(0, 120) }) })
+        .catch(function () {});
+    } catch (e) {}
+  }
+  window.addEventListener("error", function (ev) {
+    diag("erro-script", (ev.message || "") + " @" + (ev.lineno || "") + " etapa " + etapa);
+    if (botao.disabled && etapa) { mostrar("erro", t("O celular não respondeu a tempo. Toque de novo em bater o ponto.")); botao.disabled = false; }
+  });
+  window.addEventListener("unhandledrejection", function (ev) { diag("erro-promessa", ev.reason && (ev.reason.message || ev.reason)); });
+  // Vigia: se a batida não terminar em 35 s (GPS, câmera ou rede presos), libera o botão e avisa.
+  function vigiar() {
+    clearTimeout(vigia);
+    vigia = setTimeout(function () {
+      if (!botao.disabled) return;
+      diag("travou", etapa);
+      mostrar("erro", t("O celular não respondeu a tempo. Toque de novo em bater o ponto."));
+      botao.disabled = false;
+    }, 35000);
+  }
   // Reduz a imagem (vídeo ou arquivo) para um JPEG pequeno.
   function reduzir(fonte, largura, altura) {
     var escala = Math.min(1, 480 / Math.max(largura, altura)), c = document.createElement("canvas");
@@ -248,15 +267,25 @@
   {% set alvo_cedo = inicio_turno or volta_intervalo %}
   var INICIO_TURNO = {{ ("new Date('" ~ alvo_cedo.strftime('%Y-%m-%dT%H:%M:%S') ~ "').getTime()") if alvo_cedo else 'null' }};
   var ANTECIPA_MIN = {{ antecipa_min or 0 }}, cedoOk = false;
+  // Os botões do aviso ficam aqui dentro: "Bater mesmo assim" precisa liberar ESTE cedoOk
+  // (antes, num script separado, ele mudava outra variável e o aviso reabria sem bater o ponto).
+  (function () {
+    var dlg = document.getElementById("cedo");
+    if (!dlg) return;
+    document.getElementById("cedo-voltar").onclick = function () { dlg.close(); };
+    document.getElementById("cedo-bater").onclick = function () { dlg.close(); cedoOk = true; botao.click(); };
+  })();
   botao.addEventListener("click", function (ev) {
     var dlgCedo = document.getElementById("cedo");
     if (INICIO_TURNO && !cedoOk && dlgCedo && Date.now() + desvio < INICIO_TURNO - ANTECIPA_MIN * 60000) {
-      dlgCedo.showModal();
-      return;
+      if (typeof dlgCedo.showModal === "function") { dlgCedo.showModal(); return; }
+      // navegador antigo sem janela de diálogo: pergunta do jeito simples
+      if (!window.confirm((dlgCedo.querySelector("p") || dlgCedo).innerText)) return;
     }
     cedoOk = false;
     if (USA_GPS && !USA_REDE && !navigator.geolocation) { mostrar("erro", t("Este navegador não informa a localização. Abra pelo Chrome ou Safari.")); return; }
     botao.disabled = true;
+    etapa = "inicio";
     extra = {};
     function semRosto() {
       if (EXIGE_FOTO) {
@@ -344,14 +373,19 @@
     for (var k in extra) dados[k] = extra[k];
     if (navigator.onLine === false && !dados.codigo) { guardar(dados); return; }
     mostrar("info", t("Registrando o ponto…"));
+    etapa = "envio"; vigiar();
+    var corte = window.AbortController ? new AbortController() : null;
+    if (corte) setTimeout(function () { corte.abort(); }, 25000);   // sem resposta em 25 s: guarda e envia depois
     fetch("/app/ponto", {
       method: "POST", headers: { "Content-Type": "application/json", "X-CSRF": "{{ csrf }}" },
-      body: JSON.stringify(dados)
+      body: JSON.stringify(dados), signal: corte ? corte.signal : undefined
     }).then(function (r) {
       return r.json().then(function (j) { return { ok: r.ok, j: j }; });
     }, function (err) {
+      diag("rede", err && (err.name + " " + err.message));
       return { rede: true };                // não chegou ao servidor
     }).then(function (x) {
+      clearTimeout(vigia);
       if (x.rede) {
         if (!dados.codigo) guardar(dados);
         else { mostrar("erro", t("Sem internet: o código do totem só vale on-line. Use o PIN no tablet.")); botao.disabled = false; }
@@ -363,7 +397,8 @@
         else { mostrar("erro", t("Sem o motivo, o ponto fora da área não é registrado.")); botao.disabled = false; }
       }
       else { mostrar("erro", x.j.erro || x.j.detail || t("Não foi possível registrar.")); botao.disabled = false; }
-    }).catch(function () {
+    }).catch(function (err) {
+      diag("resposta", err && err.message);
       mostrar("erro", t("Sua sessão venceu. Recarregue a página e tente de novo."));
       botao.disabled = false;
     });
@@ -379,15 +414,34 @@
   function localizar(foto) {
     if (!USA_GPS || (USA_REDE && !navigator.geolocation)) { enviar({ foto: foto }); return; }
     mostrar("info", t("Obtendo sua localização…"));
-    navigator.geolocation.getCurrentPosition(function (p) {
+    etapa = "gps"; vigiar();
+    var feito = false, tentativa = 0, relogioGps = null;
+    function ok(p) {
+      if (feito) return; feito = true; clearTimeout(relogioGps);
+      etapa = "envio"; vigiar();
       enviar({ lat: p.coords.latitude, lng: p.coords.longitude, precisao: p.coords.accuracy, foto: foto });
-    }, function (err) {
+    }
+    function falhou(err) {
+      if (feito) return;
+      clearTimeout(relogioGps);
+      if (err.code !== 1 && tentativa === 1) { pedir(false); return; }   // o preciso falhou: tenta o aproximado
+      feito = true;
+      diag("gps", "codigo " + err.code + " tentativa " + tentativa);
       if (USA_REDE) { enviar({ foto: foto }); return; }   // sem GPS: o servidor confere pelo Wi-Fi do local
       var msg = t("Não foi possível obter sua localização. Tente de novo ao ar livre.");
       if (err.code === 1) msg = t("Você precisa permitir o acesso à localização para bater o ponto. Libere nas configurações do navegador e tente de novo.");
       if (err.code === 3) msg = t("O GPS demorou demais. Confira se a localização do celular está ligada e tente de novo.");
       mostrar("erro", msg); botao.disabled = false;
-    }, { enableHighAccuracy: true, timeout: USA_REDE ? 10000 : 20000, maximumAge: 0 });
+    }
+    function pedir(preciso) {
+      tentativa += 1;
+      var limite = preciso ? (USA_REDE ? 8000 : 15000) : 10000;
+      // alguns celulares nunca chamam de volta: o próprio app encerra a espera
+      relogioGps = setTimeout(function () { falhou({ code: 3 }); }, limite + 2000);
+      navigator.geolocation.getCurrentPosition(ok, falhou,
+        { enableHighAccuracy: preciso, timeout: limite, maximumAge: preciso ? 15000 : 120000 });
+    }
+    pedir(true);
   }
   {% if push_chave %}
   document.addEventListener("DOMContentLoaded", function () {

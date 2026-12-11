@@ -18,7 +18,7 @@ from sqlalchemy.orm import Session
 
 from . import push, regras
 from . import db as banco
-from .core import avisar, cerca_liberada, exigir_csrf, gestor_logado, ir, render, usuario_logado
+from .core import avisar, cerca_liberada, exigir_csrf, gestor_logado, ir, log, render, usuario_logado
 from .db import Alerta, Local, Usuario, get_db
 
 rota = APIRouter()
@@ -125,6 +125,17 @@ def salvar(request: Request, alvo: str, contorno: str = Form(""), u: Usuario = D
     db.commit()
     avisar(request, "Cerca salva. O ponto passa a valer só dentro dela." if lst else "Contorno apagado: vale o raio de novo.")
     return ir("/painel/locais")
+
+
+# ------------------------------------------------------------------ diagnóstico do botão de ponto
+@rota.post("/app/diag", dependencies=CSRF)
+def diagnostico(etapa: str = Form(""), detalhe: str = Form(""), u: Usuario = Depends(usuario_logado)):
+    """O app conta em que etapa a batida travou ou falhou no celular (GPS, câmera, rede, erro de script),
+    para o suporte enxergar o que não chega ao servidor. Vai só para o log: sem posição nem foto."""
+    limpo = lambda s, n: "".join(c for c in s if c.isprintable())[:n]  # noqa: E731
+    log.warning("diag-ponto empresa=%s usuario=%s etapa=%s detalhe=%s", u.empresa_id, u.id,
+                limpo(etapa, 40), limpo(detalhe, 300))
+    return {"ok": True}
 
 
 # ------------------------------------------------------------------ conferência durante o turno
