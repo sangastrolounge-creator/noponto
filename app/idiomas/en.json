@@ -3265,6 +3265,7 @@
  "O cadastro pode ser excluído a partir do dia seguinte ao último dia de trabalho ({v1}).": "The profile can be deleted starting the day after the last day of work ({v1}).",
  "O cartão": "The card",
  "O cartão de {v1} foi recusado na cobrança de {v2} (plano {v3}).\nO Stripe tenta de novo nos próximos dias. Vale falar com o responsável: {v4}": "{v1}'s card was declined for the {v2} charge ({v3} plan).\nStripe will retry over the next few days. It's worth reaching out to: {v4}",
+ "O celular não respondeu a tempo. Toque de novo em bater o ponto.": "Your phone did not respond in time. Tap clock in again.",
  "O centro de controle da plataforma: todas as empresas clientes, a situação de cada uma e, para quem tem a área Financeiro, a receita. O menu de cima mostra só as áreas que você pode usar.": "The platform's control center: every client company, the status of each one and, for those with the Finance area, the revenue. The top menu shows only the areas you can use.",
  "O checklist aparece todo dia no celular de cada funcionário.": "The checklist shows up every day on each employee's phone.",
  "O checklist diário da equipe: abrir o caixa, limpar a vitrine, conferir o estoque.": "The team's daily checklist: open the register, clean the display, check the stock.",

@@ -3265,6 +3265,7 @@
  "O cadastro pode ser excluído a partir do dia seguinte ao último dia de trabalho ({v1}).": "El registro se puede eliminar a partir del día siguiente al último día de trabajo ({v1}).",
  "O cartão": "La tarjeta",
  "O cartão de {v1} foi recusado na cobrança de {v2} (plano {v3}).\nO Stripe tenta de novo nos próximos dias. Vale falar com o responsável: {v4}": "La tarjeta de {v1} fue rechazada en el cobro de {v2} (plan {v3}).\nStripe lo intentará de nuevo en los próximos días. Conviene hablar con el responsable: {v4}",
+ "O celular não respondeu a tempo. Toque de novo em bater o ponto.": "El celular no respondió a tiempo. Toca de nuevo para marcar.",
  "O centro de controle da plataforma: todas as empresas clientes, a situação de cada uma e, para quem tem a área Financeiro, a receita. O menu de cima mostra só as áreas que você pode usar.": "El centro de control de la plataforma: todas las empresas clientes, la situación de cada una y, para quien tiene el área Finanzas, los ingresos. El menú de arriba muestra solo las áreas que usted puede usar.",
  "O checklist aparece todo dia no celular de cada funcionário.": "El checklist aparece todos los días en el celular de cada empleado.",
  "O checklist diário da equipe: abrir o caixa, limpar a vitrine, conferir o estoque.": "El checklist diario del equipo: abrir la caja, limpiar la vitrina, revisar el stock.",
