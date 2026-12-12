@@ -120,6 +120,20 @@
     {% endif %}
   </div>
 </div>
+{% if alvo.id != u.empresa_id %}
+<div class="cartao" id="excluir">
+  <h2>{{ _('Excluir empresa') }}</h2>
+  <p class="suave">{{ _('Apaga de vez a empresa, a equipe, as batidas, as escalas, os fechamentos e os arquivos (fotos, anexos e logo). Não tem como desfazer. Se ela usa o ponto, peça antes que baixe o AFD, o AEJ e os espelhos: a empresa precisa guardar esses registros por 5 anos.') }}</p>
+  <p class="suave pequeno">{{ _('Ficam guardados, com o cadastro bloqueado, os pagamentos (registro contábil) e o registro do ponto de onde sai o AFD, que a lei manda guardar por 5 anos. Todo o resto é apagado. Com cobrança automática ativa, encerre a cobrança antes.') }}</p>
+  <form method="post" action="/master/empresas/{{ alvo.id }}/excluir" class="linha-form" style="align-items:end" data-confirma="{{ _('Excluir {v1} de vez? Não tem como desfazer.', v1=alvo.nome) }}">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <div class="campo"><label for="exc-nome">{{ _('Digite o nome da empresa para confirmar') }}</label>
+      <input id="exc-nome" type="text" name="confirma" autocomplete="off" placeholder="{{ alvo.nome }}" required></div>
+    <div class="campo"><label class="marcar"><input type="checkbox" name="apagar_arp" value="1"> {{ _('Apagar também o registro do ponto (AFD): só para empresa de teste') }}</label></div>
+    <div class="campo"><button class="botao perigo" type="submit">{{ _('Excluir empresa') }}</button></div>
+  </form>
+</div>
+{% endif %}
 {% endif %}
 
 <div class="cartao">

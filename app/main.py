@@ -29,6 +29,7 @@ from .paises import alterdata  # noqa: E402
 from .paises import dominio  # noqa: E402
 from .paises import mastermaq  # noqa: E402
 from . import rede_wifi  # noqa: E402
+from . import excluir_empresa  # noqa: E402
 from . import (ajuda, banco_horas, folha_aceite, relogio_coletor, convite_whatsapp, social_robo, apuracao, empresa_teste, ponto_whatsapp, relogio_afd, asaas, caixa, instagram, whatsapp, cobranca, conta, crm, rastreio, desligamento, lojas, vendedor, facial, logo_empresa, fase2, fase3, i18n, master, pagamento, push, regras,
                vendas, avisos_master, custos, email_envio, extra, ficha, gerentes, menu, mural,
                ponto_problemas, trocas, disponibilidade, avaliacao, relatorios, legal, salario_minimo, escala_justa, menores, conformidade, triagem, confirmacao, importar, perguntas, cerca, ferias, apropriacao, calendario, dashboard, faturamento, paises, fotos_equipe)
@@ -176,6 +177,7 @@ app.include_router(social_robo.rota)   # robô no direct do Instagram e no Messe
 app.include_router(whatsapp.rota)    # /webhooks/whatsapp e a conversa do WhatsApp na ficha do lead   # /webhooks/instagram: direct do Instagram vira lead
 app.include_router(caixa.rota)
 app.include_router(rede_wifi.rota)   # ponto pela internet (IP) do local
+app.include_router(excluir_empresa.rota)   # Master: excluir empresa de vez
 from .paises.py import reop as _py_reop  # noqa: E402
 app.include_router(_py_reop.rota)    # Paraguai: planilha do REOP e horas do mês
 from .paises.py import telas as _py_telas  # noqa: E402
