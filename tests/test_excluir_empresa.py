@@ -41,10 +41,10 @@ def cadastrar(cli, empresa, email):
 
 def povoar(cli, eid, nome):
     """Equipe, escala, batidas, alerta, histórico e arquivos."""
-    tk = csrf(cli, "/painel/equipe")
-    cli.post("/painel/equipe", data={"csrf": tk, "nome": nome, "celular": "85999990000"})
     with SessionLocal() as db:
-        f = db.scalar(select(Usuario).where(Usuario.empresa_id == eid, Usuario.nome == nome))
+        f = Usuario(empresa_id=eid, nome=nome)
+        db.add(f)
+        db.flush()
         ontem = datetime.combine(date.today() - timedelta(days=1), datetime.min.time())
         regras.lancar_manual(db, f, "entrada", ontem + timedelta(hours=9), "teste")
         regras.lancar_manual(db, f, "saida", ontem + timedelta(hours=17), "teste")
