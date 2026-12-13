@@ -403,6 +403,8 @@ class Empresa(Base):
     intervalo_antecipado_min: Mapped[int] = mapped_column(Integer, default=0)
     # Brasil: hora extra só com autorização do gestor (a sem autorização fica para conferir)
     extra_so_autorizada: Mapped[bool] = mapped_column(Boolean, default=False)
+    # janela de cada marcação da escala (min antes e depois): decide entrada ou saída pelo horário (0 = só a ordem)
+    janela_ponto_min: Mapped[int] = mapped_column(Integer, default=60)
     # Pergunta ao funcionário "como foi o turno?" (1 a 5) quando ele bate a saída.
     avaliar_turno: Mapped[bool] = mapped_column(Boolean, default=True)
     # Configuração guiada (triagem): respostas e o que foi preparado a partir delas.
@@ -1657,6 +1659,7 @@ COLUNAS_NOVAS = [
     ("empresas", "aviso_extra_min", "INTEGER NOT NULL DEFAULT 30"),
     ("empresas", "intervalo_antecipado_min", "INTEGER NOT NULL DEFAULT 0"),
     ("empresas", "extra_so_autorizada", "BOOLEAN NOT NULL DEFAULT 0"),
+    ("empresas", "janela_ponto_min", "INTEGER NOT NULL DEFAULT 60"),
     ("empresas", "intervalo_minimo_min", "INTEGER NOT NULL DEFAULT 60"),
     ("ausencias", "abono_dias", "INTEGER NOT NULL DEFAULT 0"),
     ("fechamento_linhas", "intervalo_suprimido", "INTEGER NOT NULL DEFAULT 0"),

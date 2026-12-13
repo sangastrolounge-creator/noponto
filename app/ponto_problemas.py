@@ -254,22 +254,27 @@ def pedir_encerrar(request: Request, tarefas: BackgroundTasks, usuario_id: str =
 @rota.post("/painel/config/regras-ponto", dependencies=CSRF)
 def regras_ponto(request: Request, entrada_antecipada_min: str = Form("0"), saida_auto_min: str = Form("0"),
                  aviso_extra_min: str = Form("0"), intervalo_antecipado_min: str = Form("0"),
-                 extra_so_autorizada: str = Form(""),
+                 extra_so_autorizada: str = Form(""), janela_ponto_min: str = Form(""),
                  u: Usuario = Depends(gestor_logado), db: Session = Depends(get_db)):
     e = u.empresa
     vals = [entrada_antecipada_min.strip() or "0", saida_auto_min.strip() or "0", aviso_extra_min.strip() or "0",
-            intervalo_antecipado_min.strip() or "0"]
+            intervalo_antecipado_min.strip() or "0", janela_ponto_min.strip() or str(e.janela_ponto_min)]
     if not all(v.isdigit() and int(v) <= 720 for v in vals):
         avisar(request, "Use minutos entre 0 e 720 (0 = desligado).", "erro")
         return ir("/painel/ponto/problemas#regras")
-    e.entrada_antecipada_min, e.saida_auto_min, e.aviso_extra_min, e.intervalo_antecipado_min = map(int, vals)
+    if int(vals[4]) > 240:
+        avisar(request, "A janela de cada marcação vai de 0 a 240 minutos.", "erro")
+        return ir("/painel/ponto/problemas#regras")
+    (e.entrada_antecipada_min, e.saida_auto_min, e.aviso_extra_min, e.intervalo_antecipado_min,
+     e.janela_ponto_min) = map(int, vals)
     if paises.e_brasil(e):
         e.extra_so_autorizada = bool(extra_so_autorizada)
     regras.registrar(db, e.id, u.nome, "regras automáticas do ponto",
                      f"Sinalizar entrada mais de {e.entrada_antecipada_min} min antes (0 = desligado); "
                      f"volta do intervalo mais de {e.intervalo_antecipado_min} min antes (0 = desligado); "
                      f"avisar saída esquecida {e.saida_auto_min} min depois do fim (0 = 60 min); "
-                     f"hora extra só com autorização: {'sim' if e.extra_so_autorizada else 'não'}.")
+                     f"hora extra só com autorização: {'sim' if e.extra_so_autorizada else 'não'}; "
+                     f"janela de cada marcação: {e.janela_ponto_min} min (0 = só a ordem).")
     db.commit()
     avisar(request, "Regras do ponto salvas.")
     return ir("/painel/ponto/problemas#regras")
