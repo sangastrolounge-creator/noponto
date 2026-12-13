@@ -1461,6 +1461,7 @@ def app_hoje(request: Request, codigo: str = "", u: Usuario = Depends(usuario_lo
             fim_jornada = j
     resp = render(request, "app_hoje.html", u=u, e=e, aba="hoje", dia=dia, agora=al, fim_jornada=fim_jornada,
                   aberta=aberta, turno=turno, batidas=batidas, proximos=proximos, inicio_turno=inicio_turno,
+                  vai_sair=regras.decidir_marcacao(db, u, al)[0] == "saida",
                   volta_intervalo=volta_intervalo, antecipa_min=antecipa_min,
                   tarefas=regras.tarefas_do_dia(db, e, dia, u),
                   push_chave=push.chave_publica(db),

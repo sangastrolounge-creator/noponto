@@ -107,8 +107,8 @@ def tratar(db: Session, m: dict) -> bool:
                         "na hora, então ele é batido pelo app do Data Worke, não pelo WhatsApp.")
         return True
     if not loc:
-        aberta = regras.ponto_aberto(db, u)
-        o_que = "a sua saída" if aberta else "a sua entrada"
+        proximo = regras.decidir_marcacao(db, u, regras.agora_local(e))[0]
+        o_que = "a sua saída" if proximo == "saida" else "a sua entrada"
         db.merge(Config(chave=_chave(m["wa"]), valor=agora.isoformat()))
         db.commit()
         _responder(m["wa"], {"type": "interactive", "interactive": {

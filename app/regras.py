@@ -8,7 +8,7 @@ import secrets
 from datetime import date, datetime, time, timedelta, timezone
 from zoneinfo import ZoneInfo
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from . import db as banco
@@ -253,6 +253,62 @@ def volta_cedo_min(db: Session, e: Empresa, t: Turno, agora_l: datetime) -> int:
     return int((fim - agora_l).total_seconds() // 60)
 
 
+def marcacoes_previstas(t: Turno) -> list[tuple[str, datetime]]:
+    """As marcações que a escala prevê, em ordem: entrada, saída para o intervalo, volta e saída.
+    Sem a hora do intervalo na escala, só a entrada e a saída."""
+    ini, fim = intervalo(t)
+    sai = inicio_do_intervalo(t)
+    if sai:
+        return [("entrada", ini), ("saida", sai), ("entrada", sai + timedelta(minutes=t.intervalo_min)),
+                ("saida", fim)]
+    return [("entrada", ini), ("saida", fim)]
+
+
+def tipo_pela_janela(db: Session, e: Empresa, t: Turno, agora_l: datetime) -> tuple[str, int, int] | None:
+    """Qual marcação da escala esta batida é, pelo horário: cada marcação vale de X min antes a X min
+    depois do horário previsto (a última, a saída, não tem limite para frente: hora extra). Segue a ordem:
+    nunca volta para uma marcação já feita; se o horário já passou da janela da próxima, pula para a que
+    está na janela (a que faltou fica como batida incompleta para o gestor). Devolve (tipo, índice,
+    total) ou None quando o horário não cai em nenhuma janela (aí vale a ordem simples)."""
+    w = timedelta(minutes=e.janela_ponto_min or 0)
+    if not w or not t or t.folga:
+        return None
+    prev = marcacoes_previstas(t)
+    feitas = db.scalar(select(func.count(Batida.id)).where(Batida.turno_id == t.id, VALIDA)) or 0
+    for j in range(feitas, len(prev)):
+        tipo, quando = prev[j]
+        ultima = j == len(prev) - 1
+        if quando - w <= agora_l and (ultima or agora_l <= quando + w):
+            return tipo, j, len(prev)
+    return None
+
+
+def decidir_marcacao(db: Session, u: Usuario, agora_l: datetime) -> tuple[str, Turno | None, Batida | None]:
+    """Entrada ou saída, de qual turno, e a entrada em aberto que esta saída fecha (se houver).
+    Sem janela (empresa com 0): pela ordem simples, como sempre (aberta = saída)."""
+    e = u.empresa
+    aberta = ponto_aberto(db, u)
+    t = (db.get(Turno, aberta.turno_id) if aberta.turno_id else None) if aberta else turno_para_entrada(db, u, agora_l)
+    tipo = "saida" if aberta else "entrada"
+    if not e.janela_ponto_min:
+        return tipo, t, aberta
+    w = timedelta(minutes=e.janela_ponto_min)
+    # entrada em aberto de outro turno (esqueceu a saída) e agora é a hora de entrar no turno de hoje
+    novo = turno_para_entrada(db, u, agora_l)
+    if aberta and novo and novo.id != aberta.turno_id:
+        ini = intervalo(novo)[0]
+        if ini - w <= agora_l <= ini + w:
+            return "entrada", novo, None
+    if not t:
+        return tipo, t, aberta
+    pela = tipo_pela_janela(db, e, t, agora_l)
+    if not pela:
+        return tipo, t, aberta
+    if pela[0] == "entrada":
+        return "entrada", t, None
+    return "saida", t, aberta if aberta and aberta.turno_id == t.id else None
+
+
 def turno_para_entrada(db: Session, u: Usuario, agora_l: datetime) -> Turno | None:
     """Turno a que uma entrada pertence: do início menos 4 h até o fim."""
     d = agora_l.date()
@@ -458,15 +514,13 @@ def bater(db: Session, u: Usuario, lat: float | None, lng: float | None,
         raise ErroPonto("Na sua empresa o ponto é batido no totem (o tablet da empresa): use o seu PIN nele ou digite aqui o código que aparece na tela.")
     if exige_foto(e) and not foto and not no_totem:   # (o WhatsApp nem chega aqui com foto exigida)
         raise ErroPonto("A foto é obrigatória para bater o ponto. Permita o uso da câmera e tente de novo.")
-    aberta = ponto_aberto(db, u)
-    if aberta:
-        t = db.get(Turno, aberta.turno_id) if aberta.turno_id else None
-    else:
-        t = turno_para_entrada(db, u, agora_l)
+    # entrada ou saída: pela janela de horário da escala e pela ordem (decidir_marcacao)
+    tipo, t, aberta = decidir_marcacao(db, u, agora_l)
+    pela = tipo_pela_janela(db, e, t, agora_l) if t else None
     # Portaria 671 (art. 74, I): o sistema não pode restringir o horário da marcação. A entrada muito
     # antes do turno é registrada e só fica sinalizada para o gestor decidir no tratamento do ponto.
     antecipada = 0
-    if (not aberta and t and e.entrada_antecipada_min
+    if (tipo == "entrada" and t and e.entrada_antecipada_min
             and agora_l < intervalo(t)[0] - timedelta(minutes=e.entrada_antecipada_min)):
         antecipada = int((intervalo(t)[0] - agora_l).total_seconds() // 60)
 
@@ -548,16 +602,21 @@ def bater(db: Session, u: Usuario, lat: float | None, lng: float | None,
                (f"marcada sem internet; recebida às {para_local(e, banco.agora()):%d/%m %H:%M}" if quando else ""))
     tol = e.tolerancia_min
 
-    if aberta:
-        b.tipo, b.dia, b.turno_id = "saida", aberta.dia, aberta.turno_id
-        direto = int((agora_u - aberta.momento).total_seconds() // 60)
+    if tipo == "saida":
+        b.tipo = "saida"
+        if aberta:
+            b.dia, b.turno_id = aberta.dia, aberta.turno_id
+        else:   # saída sem a entrada (esqueceu de bater): fica como batida incompleta para o gestor
+            b.dia, b.turno_id = t.data, t.id
+        direto = int((agora_u - aberta.momento).total_seconds() // 60) if aberta else 0
         if (e.intervalo_obrigatorio and t and t.intervalo_min and direto > 360
                 and not db.scalar(select(Batida.id).where(
                     Batida.turno_id == t.id, Batida.tipo == "saida", VALIDA).limit(1))):
             alertas.append(_alerta(db, u, "sem_intervalo",
                                    f"{u.nome} trabalhou {fmt_min(direto)} direto, sem bater a "
                                    f"saída e a volta do intervalo.", t.id))
-        if t:
+        para_intervalo = bool(pela and pela[0] == "saida" and pela[1] < pela[2] - 1)
+        if t and not para_intervalo:
             falta = int((intervalo(t)[1] - agora_l).total_seconds() // 60)
             if falta > tol:
                 alertas.append(_alerta(db, u, "saida_antecipada",
