@@ -108,7 +108,8 @@ def main():
 
     # ---- segunda: esqueceu a entrada; às 16:10 (passou de 15:00 + 60) já é a saída para o intervalo
     as_("16:10", SEG)
-    assert "Bater ponto" in ana.get("/app").text or "Sair para o intervalo" in ana.get("/app").text
+    t = ana.get("/app").text
+    assert 'id="bater"' in t and "Bater saída" in t, t[-3000:]     # o botão já mostra que será saída
     assert bater(ana, ta)["tipo"] == "saida"
     as_("18:05", SEG)
     assert bater(ana, ta)["tipo"] == "entrada"
