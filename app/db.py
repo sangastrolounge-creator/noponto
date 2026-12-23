@@ -958,6 +958,9 @@ class Aparelho(Base):
     usuario_id: Mapped[int] = mapped_column(ForeignKey("usuarios.id", ondelete="CASCADE"), index=True)
     token_hash: Mapped[str] = mapped_column(String(64), index=True)
     nome: Mapped[str] = mapped_column(String(80), default="")
+    # traços do próprio celular (tela, processador, placa de vídeo, sistema), em hash: reconhece o mesmo
+    # celular quando o navegador perde o cookie ou a pessoa abre por outro navegador ou pelo app
+    digital: Mapped[str] = mapped_column(String(64), default="")
     situacao: Mapped[str] = mapped_column(String(12), default="autorizado")  # autorizado | pendente | recusado
     criado_em: Mapped[datetime] = mapped_column(DateTime, default=agora)
     ultimo_uso: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
@@ -1660,6 +1663,7 @@ COLUNAS_NOVAS = [
     ("empresas", "intervalo_antecipado_min", "INTEGER NOT NULL DEFAULT 0"),
     ("empresas", "extra_so_autorizada", "BOOLEAN NOT NULL DEFAULT 0"),
     ("empresas", "janela_ponto_min", "INTEGER NOT NULL DEFAULT 60"),
+    ("aparelhos", "digital", "VARCHAR(64) NOT NULL DEFAULT ''"),
     ("empresas", "intervalo_minimo_min", "INTEGER NOT NULL DEFAULT 60"),
     ("ausencias", "abono_dias", "INTEGER NOT NULL DEFAULT 0"),
     ("fechamento_linhas", "intervalo_suprimido", "INTEGER NOT NULL DEFAULT 0"),
