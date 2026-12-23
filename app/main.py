@@ -1459,7 +1459,9 @@ def app_hoje(request: Request, codigo: str = "", u: Usuario = Depends(usuario_lo
         j = horas_extra.jornada_de_hoje(db, e, u)
         if j and j["minutos"] >= j["previsto"]:
             fim_jornada = j
+    token_novo = request.cookies.get(COOKIE_APARELHO) or secrets.token_urlsafe(32)
     resp = render(request, "app_hoje.html", u=u, e=e, aba="hoje", dia=dia, agora=al, fim_jornada=fim_jornada,
+                  aparelho_token=token_novo,
                   aberta=aberta, turno=turno, batidas=batidas, proximos=proximos, inicio_turno=inicio_turno,
                   vai_sair=regras.decidir_marcacao(db, u, al)[0] == "saida",
                   volta_intervalo=volta_intervalo, antecipa_min=antecipa_min,
@@ -1472,7 +1474,7 @@ def app_hoje(request: Request, codigo: str = "", u: Usuario = Depends(usuario_lo
                   facial_pendente=facial.pendente(u), facial_usa=facial.usa(u),
                   pausas=None if aberta or not paises.e_eua(e) else _us_descanso.pendente(db, u))
     if not request.cookies.get(COOKIE_APARELHO):  # identifica este aparelho daqui em diante
-        resp.set_cookie(COOKIE_APARELHO, secrets.token_urlsafe(32), max_age=60 * 60 * 24 * 730,
+        resp.set_cookie(COOKIE_APARELHO, token_novo, max_age=60 * 60 * 24 * 730,
                         httponly=True, samesite="lax", secure=COOKIE_SECURE)
     return resp
 
@@ -1521,11 +1523,13 @@ async def app_ponto(request: Request, tarefas_bg: BackgroundTasks,
         if not totem:
             return i18n.resposta_erro({"erro": "Código do totem inválido ou vencido. Ele muda a cada "
                                          "minuto: confira no tablet e digite de novo."}, 400)
+    do_cookie = request.cookies.get(COOKIE_APARELHO, "")
+    token_ap = regras.escolher_token(db, u, do_cookie, str(d.get("aparelho_local") or ""))
     try:
-        b, alertas = regras.bater(db, u, lat, lng, prec, totem=totem,
-                                  aparelho=request.cookies.get(COOKIE_APARELHO, ""),
+        b, alertas = regras.bater(db, u, lat, lng, prec, totem=totem, aparelho=token_ap,
                                   ua=request.headers.get("user-agent", ""), foto=foto,
-                                  motivo=str(d.get("motivo") or ""), quando=quando, ip=core.ip(request))
+                                  motivo=str(d.get("motivo") or ""), quando=quando, ip=core.ip(request),
+                                  digital=str(d.get("aparelho_digital") or ""))
     except regras.ErroPonto as ex:
         tarefas_bg.add_task(push.avisar_alertas, [a.id for a in ex.alertas])
         return i18n.resposta_erro({"erro": str(ex), "codigo": ex.codigo}, 400)
@@ -1549,8 +1553,12 @@ async def app_ponto(request: Request, tarefas_bg: BackgroundTasks,
     nsr = db.scalar(select(rep.RegistroRep.nsr).where(rep.RegistroRep.batida_id == b.id))
     if nsr:
         msg += f" Comprovante nº {nsr} em Meus comprovantes."
-    return {"ok": True, "tipo": b.tipo, "hora": hora, "mensagem": msg, "nsr": nsr,
-            "comprovante": f"/app/comprovante/{nsr}.pdf" if nsr else ""}
+    resposta = JSONResponse({"ok": True, "tipo": b.tipo, "hora": hora, "mensagem": msg, "nsr": nsr,
+                             "comprovante": f"/app/comprovante/{nsr}.pdf" if nsr else ""})
+    if token_ap and token_ap != do_cookie:   # o cookie tinha se perdido: volta a identificação certa
+        resposta.set_cookie(COOKIE_APARELHO, token_ap, max_age=60 * 60 * 24 * 730,
+                            httponly=True, samesite="lax", secure=COOKIE_SECURE)
+    return resposta
 
 
 @app.post("/app/tarefas/{tid}", dependencies=CSRF)

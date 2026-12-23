@@ -202,6 +202,36 @@
     relogio.textContent = ("0" + d.getHours()).slice(-2) + ":" + ("0" + d.getMinutes()).slice(-2) + ":" + ("0" + d.getSeconds()).slice(-2);
   }, 1000);
   function mostrar(tipo, texto) { ret.hidden = false; ret.className = "retorno " + tipo; ret.textContent = texto; }
+  // Identificação do aparelho: uma cópia fica no app (além do cookie) e vão junto os traços do celular
+  // (tela, processador, placa de vídeo, sistema). Assim o mesmo celular não vira "aparelho novo" quando o
+  // navegador apaga o cookie ou a pessoa abre pelo app, por outro navegador ou pelo link do WhatsApp.
+  var AP_PAGINA = "{{ aparelho_token }}";
+  function apLocal() {
+    try {
+      var v = localStorage.getItem("dw_aparelho");
+      if (!v) { localStorage.setItem("dw_aparelho", AP_PAGINA); v = AP_PAGINA; }
+      return v;
+    } catch (e) { return AP_PAGINA; }
+  }
+  apLocal();
+  var DIGITAL = (function () {
+    try {
+      var gpu = "";
+      try {
+        var gl = document.createElement("canvas").getContext("webgl");
+        if (gl) {
+          var x = gl.getExtension("WEBGL_debug_renderer_info");
+          gpu = x ? gl.getParameter(x.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER);
+        }
+      } catch (e) {}
+      var s = window.screen || {}, w = Math.min(s.width || 0, s.height || 0), h = Math.max(s.width || 0, s.height || 0);
+      var so = (navigator.userAgent.match(/Android [0-9]+|iPhone OS [0-9]+|iPad|Windows NT [0-9.]+|Mac OS X/) || [""])[0];
+      var fuso = "";
+      try { fuso = Intl.DateTimeFormat().resolvedOptions().timeZone || ""; } catch (e) {}
+      return [w, h, window.devicePixelRatio || 1, navigator.hardwareConcurrency || 0, navigator.maxTouchPoints || 0,
+              String(gpu).slice(0, 80), so, fuso].join("|");
+    } catch (e) { return ""; }
+  })();
   // Diagnóstico: conta ao servidor em que etapa a batida falhou no celular (sem posição nem foto).
   var etapa = "", vigia = null;
   function diag(nome, detalhe) {
@@ -361,6 +391,7 @@
   if (navigator.onLine === false) mostrar("info", t("Sem internet agora. Pode bater o ponto: ele fica guardado neste celular e é enviado quando a conexão voltar."));
   function enviar(dados) {
     for (var k in extra) dados[k] = extra[k];
+    if (!dados.aparelho_local) { dados.aparelho_local = apLocal(); dados.aparelho_digital = DIGITAL; }
     if (navigator.onLine === false && !dados.codigo) { guardar(dados); return; }
     mostrar("info", t("Registrando o ponto…"));
     etapa = "envio"; vigiar();

@@ -365,20 +365,47 @@ def hash_aparelho(token: str) -> str:
     return hashlib.sha256(token.encode()).hexdigest()
 
 
-def conferir_aparelho(db: Session, u: Usuario, token: str, ua: str) -> list[Alerta]:
+def hash_digital(digital: str) -> str:
+    """Os traços do celular viram um hash: não guardamos os valores."""
+    digital = (digital or "").strip()[:400]
+    return hashlib.sha256(("digital:" + digital).encode()).hexdigest() if digital.count("|") >= 5 else ""
+
+
+def escolher_token(db: Session, u: Usuario, do_cookie: str, do_app: str) -> str:
+    """O app guarda uma cópia da identificação do aparelho (fora do cookie). Se o cookie se perdeu ou
+    mudou, vale a cópia que já é um aparelho autorizado deste funcionário."""
+    do_cookie, do_app = (do_cookie or "")[:100], (do_app or "")[:100]
+    if not do_app or do_app == do_cookie:
+        return do_cookie
+    if not do_cookie:
+        return do_app
+    autorizados = set(db.scalars(select(Aparelho.token_hash).where(
+        Aparelho.usuario_id == u.id, Aparelho.situacao == "autorizado")))
+    if hash_aparelho(do_cookie) in autorizados:
+        return do_cookie
+    return do_app if hash_aparelho(do_app) in autorizados else do_cookie
+
+
+def conferir_aparelho(db: Session, u: Usuario, token: str, ua: str, digital: str = "") -> list[Alerta]:
     """Um funcionário, um aparelho. O primeiro que ele usar fica autorizado; qualquer outro
-    precisa do OK do gestor. Levanta ErroPonto se este aparelho não pode bater o ponto."""
+    precisa do OK do gestor. Levanta ErroPonto se este aparelho não pode bater o ponto.
+    O mesmo celular com outra identificação (navegador limpou o cookie, outro navegador, o app) é
+    reconhecido pelos traços do aparelho (digital), desde que eles não sejam também os do aparelho
+    autorizado de outro colaborador da empresa."""
     e = u.empresa
     if not e.aparelho_unico:
         return []
     if not token:
         raise ErroPonto("Não consegui identificar este aparelho. Recarregue a página e tente de novo.")
     h = hash_aparelho(token)
+    dg = hash_digital(digital)
     agora_u = banco.agora()
     meus = list(db.scalars(select(Aparelho).where(Aparelho.usuario_id == u.id)))
     este = next((a for a in meus if a.token_hash == h), None)
     if este and este.situacao == "autorizado":
         este.ultimo_uso = agora_u
+        if dg and not este.digital:
+            este.digital = dg            # aprende os traços do aparelho já autorizado
         return []
     dono = db.scalar(select(Aparelho).join(Usuario).where(
         Aparelho.token_hash == h, Aparelho.usuario_id != u.id, Aparelho.situacao == "autorizado",
@@ -396,15 +423,33 @@ def conferir_aparelho(db: Session, u: Usuario, token: str, ua: str) -> list[Aler
     if not any(a.situacao == "autorizado" for a in meus):  # primeiro aparelho dele
         if este:
             este.situacao, este.ultimo_uso = "autorizado", agora_u
+            este.digital = este.digital or dg
         else:
-            db.add(Aparelho(usuario_id=u.id, token_hash=h, nome=nome_aparelho(ua),
+            db.add(Aparelho(usuario_id=u.id, token_hash=h, nome=nome_aparelho(ua), digital=dg,
                             situacao="autorizado", criado_em=agora_u, ultimo_uso=agora_u))
         return []
+    # o mesmo celular, com a identificação nova: reconhece pelos traços e segue autorizado
+    if dg and (not este or este.situacao == "pendente"):
+        gemeo = next((a for a in meus if a.situacao == "autorizado" and a.digital == dg), None)
+        de_outro = db.scalar(select(Aparelho.id).join(Usuario).where(
+            Aparelho.digital == dg, Aparelho.usuario_id != u.id, Aparelho.situacao == "autorizado",
+            Usuario.empresa_id == e.id, Usuario.ativo.is_(True)).limit(1))
+        if gemeo and not de_outro:
+            if este:
+                este.situacao, este.ultimo_uso, este.digital = "autorizado", agora_u, dg
+            else:
+                db.add(Aparelho(usuario_id=u.id, token_hash=h, nome=nome_aparelho(ua), digital=dg,
+                                situacao="autorizado", criado_em=agora_u, ultimo_uso=agora_u))
+            gemeo.ultimo_uso = agora_u
+            registrar(db, e.id, u.nome, "aparelho reconhecido",
+                      f"{u.nome} bateu o ponto no mesmo celular já autorizado ({gemeo.nome}), por outro navegador "
+                      f"ou depois de o navegador apagar a identificação ({nome_aparelho(ua)}).", usuario_id=u.id)
+            return []
     if este and este.situacao == "recusado":
         raise ErroPonto("O gestor não liberou este aparelho. Bata o ponto no seu celular autorizado.")
     alertas = []
     if not este:
-        db.add(Aparelho(usuario_id=u.id, token_hash=h, nome=nome_aparelho(ua),
+        db.add(Aparelho(usuario_id=u.id, token_hash=h, nome=nome_aparelho(ua), digital=dg,
                         situacao="pendente", criado_em=agora_u))
         alertas.append(_alerta(db, u, "aparelho",
                                f"{u.nome} pediu a liberação de um novo aparelho ({nome_aparelho(ua)})."))
@@ -489,7 +534,8 @@ OFFLINE_MAX_H = 72   # ponto guardado sem internet vale até 3 dias depois
 def bater(db: Session, u: Usuario, lat: float | None, lng: float | None,
           precisao: float | None, aparelho: str = "", ua: str = "", foto: bytes | None = None,
           totem: Totem | None = None, no_totem: bool = False, motivo: str = "",
-          quando: datetime | None = None, whatsapp: bool = False, ip: str = "") -> tuple[Batida, list[Alerta]]:
+          quando: datetime | None = None, whatsapp: bool = False, ip: str = "",
+          digital: str = "") -> tuple[Batida, list[Alerta]]:
     """Registra entrada ou saída (o que vier a seguir). Pelo celular confere o aparelho, a foto
     e a distância até um local da empresa; com o código do totem a presença já está provada;
     no próprio totem (no_totem, por PIN) não há aparelho nem foto para conferir."""
@@ -505,7 +551,7 @@ def bater(db: Session, u: Usuario, lat: float | None, lng: float | None,
         raise ErroPonto(f"Seu registro de ponto começa em {u.ponto_desde:%d/%m/%Y}. "
                         "Até lá você pode conhecer o app, mas o ponto ainda não é registrado.")
     # pelo WhatsApp o número (conferido pela Meta) faz o papel do aparelho autorizado
-    alertas: list[Alerta] = [] if no_totem or whatsapp else conferir_aparelho(db, u, aparelho, ua)
+    alertas: list[Alerta] = [] if no_totem or whatsapp else conferir_aparelho(db, u, aparelho, ua, digital)
     from .core import exige_foto, foto_liberada, gps_liberado
     if not foto_liberada(e):
         foto = None   # o plano não inclui foto: nada é guardado
