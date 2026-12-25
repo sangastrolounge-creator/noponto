@@ -181,7 +181,7 @@
 </dialog>
 <input type="file" id="foto-arquivo" accept="image/*" capture="user" hidden>
 {% endif %}
-{% if facial_usa %}<script src="/static/facial.js?v=4"></script>{% endif %}
+{% if facial_usa %}<script src="/static/facial.js?v=5"></script>{% endif %}
 <script>
 (function () {
   var EXIGE_FOTO = {{ 'true' if exige_foto(e) else 'false' }};
@@ -251,6 +251,7 @@
     clearTimeout(vigia);
     vigia = setTimeout(function () {
       if (!botao.disabled) return;
+      if (document.querySelector("dialog[open]")) { vigiar(); return; }   // câmera aberta: a pessoa está na foto
       diag("travou", etapa);
       mostrar("erro", t("O celular não respondeu a tempo. Toque de novo em bater o ponto."));
       botao.disabled = false;
@@ -281,7 +282,14 @@
       arquivo.click();
     }
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { peloArquivo(); return; }
+    var respondeu = false;
+    setTimeout(function () {       // o pedido da câmera ficou sem resposta (permissão presa): vai pelo arquivo
+      if (respondeu) return;
+      respondeu = true; diag("camera", "sem resposta do getUserMedia"); peloArquivo();
+    }, 12000);
     navigator.mediaDevices.getUserMedia({ video: { facingMode: "user" }, audio: false }).then(function (s) {
+      if (respondeu) { s.getTracks().forEach(function (t) { t.stop(); }); return; }
+      respondeu = true;
       fluxo = s; video.srcObject = s; dlg.showModal();
       document.getElementById("cam-tirar").onclick = function () {
         if (!video.videoWidth) return;
@@ -291,6 +299,9 @@
       document.getElementById("cam-cancelar").onclick = function () { fechar(); falhou(""); };
       dlg.oncancel = function () { fechar(); falhou(""); };
     }).catch(function (err) {
+      if (respondeu) return;
+      respondeu = true;
+      diag("camera", err && (err.name + " " + err.message));
       if (err && err.name === "NotAllowedError") falhou(t("Você precisa permitir o uso da câmera para bater o ponto. Libere nas configurações do navegador e tente de novo."));
       else peloArquivo();
     });
@@ -317,7 +328,7 @@
     cedoOk = false;
     if (USA_GPS && !USA_REDE && !navigator.geolocation) { mostrar("erro", t("Este navegador não informa a localização. Abra pelo Chrome ou Safari.")); return; }
     botao.disabled = true;
-    etapa = "inicio";
+    etapa = FACIAL ? "rosto" : (EXIGE_FOTO ? "camera" : "inicio"); vigiar();
     extra = {};
     function semRosto() {
       if (EXIGE_FOTO) {
