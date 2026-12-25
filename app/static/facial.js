@@ -60,10 +60,13 @@
     return new Promise(function (ok, falha) {
       dlg.querySelector(".facial-cancelar").onclick = function () { fechar(); falha(erro("", "cancelado")); };
       dlg.oncancel = function (ev) { ev.preventDefault(); fechar(); falha(erro("", "cancelado")); };
-      Promise.all([
+      var prazo = new Promise(function (_, n) {   // câmera ou modelos sem resposta: não deixa o ponto preso
+        setTimeout(function () { n(erro(t("A câmera ou o reconhecimento facial não responderam a tempo."), "suporte")); }, 30000);
+      });
+      Promise.race([Promise.all([
         navigator.mediaDevices.getUserMedia({ video: { facingMode: "user", width: { ideal: 640 } }, audio: false }),
         carregar()
-      ]).then(function (r) {
+      ]), prazo]).then(function (r) {
         fluxo = r[0];
         video.muted = true; video.setAttribute("muted", ""); video.setAttribute("playsinline", "");
         video.srcObject = fluxo;
