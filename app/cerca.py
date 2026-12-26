@@ -68,15 +68,29 @@ def distancia_borda(lat: float, lng: float, poli: list[tuple[float, float]]) -> 
     return round(melhor)
 
 
-def medir(lat: float, lng: float, lugar: tuple) -> tuple[int, bool]:
-    """(distância em metros, está dentro?) para um lugar (nome, lat, lng, raio, cerca)."""
+MARGEM_MIN, MARGEM_MAX = 20, 50   # o GPS do celular erra 10 a 30 m: tolera a borda
+
+
+def margem_gps(precisao: float | None) -> int:
+    """Quanto fora da área ainda conta como dentro: a imprecisão que o próprio GPS informa, entre 20 e 50 m."""
+    try:
+        p = float(precisao or 0)
+    except (TypeError, ValueError):
+        p = 0
+    return int(max(MARGEM_MIN, min(p, MARGEM_MAX)))
+
+
+def medir(lat: float, lng: float, lugar: tuple, margem: int = 0) -> tuple[int, bool]:
+    """(distância em metros, está dentro?) para um lugar (nome, lat, lng, raio, cerca). A margem
+    (imprecisão do GPS) conta como dentro: quem está na borda não é recusado por poucos metros."""
     _, clat, clng, raio, poli = lugar
     if poli:
         if dentro_poligono(lat, lng, poli):
             return 0, True
-        return distancia_borda(lat, lng, poli), False
+        d = distancia_borda(lat, lng, poli)
+        return d, d <= margem
     d = round(regras.distancia_m(lat, lng, clat, clng))
-    return d, d <= raio
+    return d, d <= raio + margem
 
 
 # ------------------------------------------------------------------ editor no mapa
@@ -160,7 +174,7 @@ def conferir(tarefas_bg: BackgroundTasks, lat: str = Form(""), lng: str = Form("
     ls = regras.lugares(db, e, t, u)
     if not ls:
         return {"ativo": True, "dentro": None}
-    dist, dentro = min((medir(la, ln, l) for l in ls), key=lambda m: (not m[1], m[0]))
+    dist, dentro = min((medir(la, ln, l, margem_gps(prec)) for l in ls), key=lambda m: (not m[1], m[0]))
     if not dentro and prec and prec > 2 * max(dist, 50):
         return {"ativo": True, "dentro": None}          # GPS impreciso demais para afirmar
     aviso = False

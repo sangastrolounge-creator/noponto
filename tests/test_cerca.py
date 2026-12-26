@@ -61,6 +61,11 @@ def puras():
     assert 40 <= cerca.distancia_borda(*FORA_PERTO, poli) <= 70
     assert cerca.medir(*DENTRO, ("", 25.774, -80.19, 150, poli)) == (0, True)
     assert cerca.medir(*FORA_PERTO, ("", 25.774, -80.19, 150, []))[1] is True        # sem contorno vale o raio
+    # margem do GPS: na borda (dentro da imprecisão informada, de 20 a 50 m) conta como dentro
+    d, dentro = cerca.medir(*FORA_PERTO, ("", 25.774, -80.19, 150, poli))
+    assert not dentro and cerca.medir(*FORA_PERTO, ("", 25.774, -80.19, 150, poli), d)[1] is True
+    assert cerca.medir(*FORA_PERTO, ("", 25.774, -80.19, 150, poli), d - 1)[1] is False
+    assert (cerca.margem_gps(None), cerca.margem_gps(5), cerca.margem_gps(35), cerca.margem_gps(300)) == (20, 20, 35, 50)
     assert cerca.pontos("[[1,2],[3,4]]") == [] and len(cerca.pontos(json.dumps(QUADRA))) == 4
     assert cerca.pontos("lixo") == []
 

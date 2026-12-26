@@ -111,11 +111,11 @@ def main():
     t = ana.get("/app").text
     assert 'id="bater"' in t and "Bater saída" in t, t[-3000:]     # o botão já mostra que será saída
     assert bater(ana, ta)["tipo"] == "saida"
-    as_("18:05", SEG)
+    as_("17:30", SEG)     # a saída do intervalo já foi ocupada pela batida das 16:10: esta é a volta
     assert bater(ana, ta)["tipo"] == "entrada"
     as_("23:10", SEG)
     assert bater(ana, ta)["tipo"] == "saida"
-    assert tipos(ana_id, SEG) == [("saida", "16:10"), ("entrada", "18:05"), ("saida", "23:10")]
+    assert tipos(ana_id, SEG) == [("saida", "16:10"), ("entrada", "17:30"), ("saida", "23:10")]
     r, d = apurado(ana_id, SEG)
     assert "Batida incompleta" in d["marcas"]          # a entrada que faltou fica para o gestor corrigir
 

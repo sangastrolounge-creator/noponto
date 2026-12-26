@@ -8,7 +8,7 @@ import secrets
 from datetime import date, datetime, time, timedelta, timezone
 from zoneinfo import ZoneInfo
 
-from sqlalchemy import func, select
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from . import db as banco
@@ -274,8 +274,20 @@ def tipo_pela_janela(db: Session, e: Empresa, t: Turno, agora_l: datetime) -> tu
     if not w or not t or t.folga:
         return None
     prev = marcacoes_previstas(t)
-    feitas = db.scalar(select(func.count(Batida.id)).where(Batida.turno_id == t.id, VALIDA)) or 0
-    for j in range(feitas, len(prev)):
+
+    def na_janela(j: int, quando_l: datetime) -> bool:
+        quando = prev[j][1]
+        return quando - w <= quando_l and (j == len(prev) - 1 or quando_l <= quando + w)
+
+    # onde a sequência está: cada batida já feita ocupa a marcação prevista que lhe coube (uma entrada
+    # atrasada que virou saída para o intervalo ocupa essa saída, e a próxima batida já é a volta)
+    pos = 0
+    for b in db.scalars(select(Batida).where(Batida.turno_id == t.id, VALIDA).order_by(Batida.momento)):
+        bl = para_local(e, b.momento)
+        cabe = [j for j in range(pos, len(prev)) if prev[j][0] == b.tipo]
+        j = next((j for j in cabe if na_janela(j, bl)), cabe[0] if cabe else None)
+        pos = j + 1 if j is not None else pos + 1
+    for j in range(pos, len(prev)):
         tipo, quando = prev[j]
         ultima = j == len(prev) - 1
         if quando - w <= agora_l and (ultima or agora_l <= quando + w):
@@ -611,8 +623,8 @@ def bater(db: Session, u: Usuario, lat: float | None, lng: float | None,
             dentro = True
             local_nome = db.get(Local, rede.local_id).nome if rede.local_id else ""
         elif ls:
-            from .cerca import medir
-            medidos = [(medir(lat, lng, l), l) for l in ls]
+            from .cerca import margem_gps, medir
+            medidos = [(medir(lat, lng, l, margem_gps(precisao)), l) for l in ls]
             (dist, dentro), (local_nome, _, _, raio, poli) = min(medidos, key=lambda m: (not m[0][1], m[0][0]))
             if local_nome:
                 onde = f"do local {local_nome}"
