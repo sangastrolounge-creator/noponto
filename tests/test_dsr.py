@@ -146,11 +146,19 @@ def main():
         assert trecho in resumo, trecho
     folha = g.get(f"/painel/folha?func={ids['Ana']}&de={SEG}&ate={FIM}").text
     assert "DSR descontado:" in folha and "DSR sobre horas extras" in folha
+    # sem banco de horas, o saldo do período soma as faltas e o DSR descontado (Ana: 24h + 40h)
+    total = a["saldo_periodo"] - a["falta_min"] - a["dsr_perdido_min"]
+    assert total == a["saldo_periodo"] - 64 * 60
+    hhmm = f"-{abs(total) // 60:02d}:{abs(total) % 60:02d}"
+    assert "Extras menos atrasos:" in folha and "Saldo do período (com faltas e DSR):" in folha and hhmm in folha, hhmm
+    assert "Saldo do período (com faltas e DSR)" in tela
 
     # ---- banco de horas: sem reflexo das extras; o desconto por falta continua
     config(g, tg, controle="banco")
     a = apurado("Ana")
     assert (a["dsr_extras"], a["dsr_perdidos"]) == (0, 5)
+    folha_banco = g.get(f"/painel/folha?func={ids['Ana']}&de={SEG}&ate={FIM}").text
+    assert "Saldo do período (com faltas e DSR)" not in folha_banco    # o banco não recebe faltas nem DSR
     assert "só é calculado no controle por hora extra" in g.get(f"/painel/fechamento?de={SEG}&ate={FIM}").text
     # ---- desligado: nada é aplicado e as colunas somem do resumo
     config(g, tg, dsr_faltas="", dsr_extras="")
