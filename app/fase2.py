@@ -682,8 +682,7 @@ def _mensagem_folha(request: Request, e, f: Usuario, r: dict, ini: date, fim: da
     """Texto que vai para o colaborador (WhatsApp e e-mail): o resumo do período e o link do app."""
     from .core import plataforma
     link = base_url(request) + (f"/app/folha/{linha.id}" if linha else "/app/folha")
-    saldo = (r["saldo_final"] if e.controle == "banco"   # sem banco: com as faltas e o DSR descontado
-             else r["saldo_periodo"] - r.get("falta_min", 0) - r.get("dsr_perdido_min", 0))
+    saldo = r["saldo_final"] if e.controle == "banco" else r["saldo_periodo"]
     linhas = [f"Olá, {f.primeiro_nome}! Sua folha de ponto de {ini:%d/%m/%Y} a {fim:%d/%m/%Y} ({e.nome}):",
               f"Horas trabalhadas: {_hm(r['trabalhado']) or '00:00'}",
               f"Horas previstas: {_hm(r['previsto']) or '00:00'}",
