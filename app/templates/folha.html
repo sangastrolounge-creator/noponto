@@ -172,10 +172,10 @@
       <div><span>{{ _('Saldo do período:') }}</span><b class="{{ 'neg' if r.saldo_periodo < 0 }}">{{ hm(r.saldo_periodo, true) }}</b></div>
       <div class="fp-destaque"><span>{{ _('Saldo acumulado até {v1}:', v1=fim|fdata('%d/%m/%Y')) }}</span><b class="{{ 'neg' if r.saldo_final < 0 }}">{{ hm(r.saldo_final, true) }}</b></div>
       {% else %}
-      {# sem banco de horas: o saldo do período soma as faltas e o DSR descontado; banco de horas não recebe isso #}
-      {% set saldo_total = r.saldo_periodo - (r.falta_min or 0) - (r.dsr_perdido_min or 0) %}
-      <div><span>{{ _('Extras menos atrasos:') }}</span><b class="{{ 'neg' if r.saldo_periodo < 0 }}">{{ hm(r.saldo_periodo, true) }}</b></div>
-      <div class="fp-destaque"><span>{{ _('Saldo do período (com faltas e DSR):') }}</span><b class="{{ 'neg' if saldo_total < 0 }}">{{ hm(saldo_total, true) }}</b></div>
+      <div><span>{{ _('Saldo do período:') }}</span><b class="{{ 'neg' if r.saldo_periodo < 0 }}">{{ hm(r.saldo_periodo, true) }}</b></div>
+      {# sem banco de horas: o que sai do salário, somado (as extras são pagas à parte, com o acréscimo) #}
+      {% set descontar = (r.debito or 0) + (r.falta_min or 0) + (r.dsr_perdido_min or 0) %}
+      <div class="fp-destaque"><span>{{ _('Total a descontar (atrasos + faltas + DSR):') }}</span><b class="{{ 'neg' if descontar }}">{{ hm(-descontar, true) if descontar else '00:00' }}</b></div>
       {% endif %}
       {% if r.ajustes %}<div><span>{{ _('Ajustes manuais:') }}</span><b>{{ hm(r.ajustes, true) }}</b></div>{% endif %}
     </div>

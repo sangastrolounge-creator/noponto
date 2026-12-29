@@ -36,7 +36,7 @@
   {% if resultado %}
   <div class="rolagem"><table>
     <thead><tr><th>{{ _('Funcionário') }}</th><th>{{ _('Previsto') }}</th><th>{{ _('Trabalhado') }}</th><th>{{ _('Extras ({v1}%)', v1=(e.pct_extra_normal)) }}</th><th>{{ _('Extras em folga/feriado ({v1}%)', v1=(e.pct_extra_especial)) }}</th><th>{{ _('Noturnas ({v1}%)', v1=(e.pct_noturno)) }}</th><th>{{ _('Atrasos e saídas') }}</th><th>{{ _('Faltas') }}</th><th>{{ _('Ausências') }}</th><th>{{ _('DSR') }}</th>{% if tem_int %}<th>{{ _('Intervalo não concedido') }}</th>{% endif %}{% if tem_sob %}<th>{{ _('Sobreaviso (1/3)') }}</th>{% endif %}
-      {% if banco %}<th>{{ _('Saldo anterior') }}</th><th>{{ _('Saldo do banco') }}</th>{% else %}<th>{{ _('Saldo do período (com faltas e DSR)') }}</th>{% endif %}<th></th></tr></thead>
+      {% if banco %}<th>{{ _('Saldo anterior') }}</th><th>{{ _('Saldo do banco') }}</th>{% else %}<th>{{ _('Total a descontar (atrasos + faltas + DSR)') }}</th><th>{{ _('Saldo do período') }}</th>{% endif %}<th></th></tr></thead>
     <tbody>
     {% for r in resultado %}
     <tr>
@@ -53,7 +53,7 @@
       {% if tem_sob %}<td>{{ fmt_min(r.sobreaviso) if r.sobreaviso else '—' }}</td>{% endif %}
       {% if banco %}<td>{{ fmt_saldo(r.saldo_anterior) }}</td>
       <td><strong class="{{ 'saldo-neg' if r.saldo_final < 0 else 'saldo-pos' if r.saldo_final > 0 }}">{{ fmt_saldo(r.saldo_final) }}</strong>{% if r.ajustes %}<br><span class="suave pequeno">{{ _('inclui ajuste de {v1}', v1=(fmt_saldo(r.ajustes))) }}</span>{% endif %}</td>
-      {% else %}{% set saldo_total = r.saldo_periodo - (r.falta_min or 0) - (r.dsr_perdido_min or 0) %}<td><strong class="{{ 'saldo-neg' if saldo_total < 0 else 'saldo-pos' if saldo_total > 0 }}">{{ fmt_saldo(saldo_total) }}</strong></td>{% endif %}
+      {% else %}{% set descontar = (r.debito or 0) + (r.falta_min or 0) + (r.dsr_perdido_min or 0) %}<td>{% if descontar %}<strong class="saldo-neg">{{ fmt_saldo(-descontar) }}</strong>{% else %}—{% endif %}</td><td><strong class="{{ 'saldo-neg' if r.saldo_periodo < 0 else 'saldo-pos' if r.saldo_periodo > 0 }}">{{ fmt_saldo(r.saldo_periodo) }}</strong></td>{% endif %}
       <td class="direita"><a class="botao mini claro" href="/painel/folha?func={{ r.u.id }}&{{ consulta }}">{{ _('Folha') }}</a></td>
     </tr>
     {% endfor %}
